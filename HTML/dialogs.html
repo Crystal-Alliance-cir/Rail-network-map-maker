@@ -1,0 +1,301 @@
+<dialog id="dlgExport">
+  <div class="dlg">
+    <h2>書き出し</h2>
+    <div class="og">
+      <div class="fld"><span>形式</span><div class="seg" id="segFmt" role="group"><button type="button" data-fmt="png" aria-pressed="true">PNG</button><button type="button" data-fmt="svg" aria-pressed="false">SVG</button></div></div>
+      <div class="fld" id="fldScale"><span>倍率</span><div class="seg" id="segScale" role="group"><button type="button" data-scale="1" aria-pressed="false">1×</button><button type="button" data-scale="2" aria-pressed="true">2×</button><button type="button" data-scale="3" aria-pressed="false">3×</button><button type="button" data-scale="4" aria-pressed="false">4×</button></div></div>
+      <div class="fld"><span>範囲</span><div class="seg" id="segRange" role="group"><button type="button" data-range="board" aria-pressed="true">台紙内のみ</button><button type="button" data-range="all" aria-pressed="false">全要素を含む範囲</button></div></div>
+      <div class="fld"><span>余白 (px)</span><input type="number" id="expMargin" min="0" max="400" step="1"></div>
+      <div class="fld"><span>背景</span><div class="inline"><span class="hexcur" id="expBg" aria-label="背景色"></span><label class="chk"><input type="checkbox" id="expTransp"> 透明</label></div><div id="expBgSw"></div></div>
+    </div>
+    <div class="pv"><img id="expImg" alt="書き出しプレビュー"></div>
+    <p id="expInfo"></p>
+    <div class="dlg-actions">
+      <button class="mini" type="button" id="btnCopyImg">画像をコピー</button>
+      <button class="mini" type="button" id="btnCopySvg" hidden>SVGをコピー</button>
+      <button class="mini" type="button" id="expClose">閉じる</button>
+      <button class="hubbtn" type="button" id="btnSave">保存</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgTable">
+  <div class="dlg">
+    <h2>表から路線と駅を生成</h2>
+    <p>路線番号が同じ行を1本の路線にまとめ、駅名を順番に並べて自動で配置します。同じ駅名が別の路線にも出てくると、そこで線をつなげて乗換駅（ハブ）にします。生成するたびに新しい路線として追加されます（やり直す場合は上の「元に戻す」）。</p>
+    <div class="thead"><span class="h-no">番号</span><span>路線名/種別</span><span>駅名</span><span class="h-num">駅番号</span><span class="h-mode" style="flex:0 0 96px">モード</span><span class="h-hub">ハブ</span><span class="h-del"></span></div>
+    <div class="trows" id="tblRows"></div>
+    <div class="dlg-actions" style="justify-content:flex-start">
+      <button class="mini" type="button" id="tblAddRow">行を追加</button>
+    </div>
+    <div class="dlg-actions">
+      <button class="mini" type="button" id="tblClose">閉じる</button>
+      <button class="hubbtn" type="button" id="tblGenerate">生成する</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgConvert">
+  <div class="dlg">
+    <h2 id="cvTitle">古い形式のデータを変換します</h2>
+    <p class="note" id="cvNote"></p>
+    <div class="dlg-actions" style="justify-content:flex-start;margin:0 0 6px"><button class="mini" type="button" id="cvAllNear">すべて「いちばん近い路線」にする</button><button class="mini" type="button" id="cvAllNone">すべて「所属なし」にする</button></div>
+    <div class="cvlist" id="cvList"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="cvLater">あとで決める（所属なしのまま）</button><button class="hubbtn" type="button" id="cvApply">変換する</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgUnsaved">
+  <div class="dlg">
+    <h2>保存していない変更があります</h2>
+    <p>このまま続けると、保存していない変更は消えます。</p>
+    <div class="dlg-actions"><button class="mini" type="button" data-unsv="cancel">キャンセル</button><button class="mini" type="button" data-unsv="discard">保存せずに続ける</button><button class="hubbtn" type="button" data-unsv="save">保存してから続ける</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgOrder">
+  <div class="dlg">
+    <h2 id="ordTitle">並び替え</h2>
+    <p class="note" id="ordNote"></p>
+    <div class="tbelist" id="ordList"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="ordReset">デフォルトに戻す</button><button class="mini" type="button" id="ordClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgLyrAdd">
+  <div class="dlg">
+    <h2>レイヤーを追加</h2>
+    <div class="lyraddlist">
+      <button type="button" class="lyraddopt" data-lyradd="image"><b>画像レイヤー</b><small>画像ファイルを読み込んで、すべての路線の下（背景）に置きます。選んで枠のハンドルをドラッグすると大きさを変えられます。</small></button>
+    </div>
+    <div class="dlg-actions"><button class="mini" type="button" id="lyrAddClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgTBX">
+  <div class="dlg">
+    <h2>ツールボックスの並び替え</h2>
+    <p class="note">ボタンを押してから入れ替え先を押す（またはドラッグして重ねる）と、2つが入れ替わります。×で外し、下の「追加できるもの」から戻せます。4列のグリッドです。</p>
+    <div class="tbxgrid" id="tbxGrid" role="grid" aria-label="ツールボックスの並び"></div>
+    <div id="tbxOff"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="tbxReset">デフォルトに戻す</button><button class="mini" type="button" id="tbxClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgCtx">
+  <div class="dlg">
+    <h2>右クリックメニューの設定</h2>
+    <div class="tbelist" id="ctxList"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="ctxReset">デフォルトに戻す</button><button class="mini" type="button" id="ctxClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgTB">
+  <div class="dlg">
+    <h2>ツールバーの配置</h2>
+    <div class="tbelist" id="tbeList"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="tbeReset">デフォルトに戻す</button><button class="mini" type="button" id="tbeClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgTut">
+  <div class="dlg">
+    <h2 id="tutTitle">使い方</h2>
+    <div class="tutstage" id="tutStage" aria-hidden="true"></div>
+    <p id="tutText" class="tuttext"></p>
+    <div class="dlg-actions"><span class="note" id="tutStep" style="margin-right:auto"></span><button class="mini" type="button" id="tutPrev">戻る</button><button class="mini" type="button" id="tutNext">次へ</button><button class="mini" type="button" id="tutClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgExt">
+  <div class="dlg">
+    <h2>路線を延伸しますか？</h2>
+    <p>始点が既存の路線の端です。その路線を延ばすか、新しい路線として引くかを選んでください。</p>
+    <div class="dlg-actions" id="extBtns" style="justify-content:flex-start;flex-wrap:wrap"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="extCancel">キャンセル</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgDir">
+  <div class="dlg">
+    <h2>並べる向き</h2>
+    <p>生成する路線を、横一直線・縦一直線のどちらで並べますか？</p>
+    <div class="dlg-actions" style="justify-content:center;gap:12px">
+      <button class="hubbtn" type="button" id="dirH">横に並べる →</button>
+      <button class="hubbtn" type="button" id="dirV">縦に並べる ↓</button>
+    </div>
+    <div class="dlg-actions">
+      <button class="mini" type="button" id="dirCancel">キャンセル</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgData">
+  <div class="dlg">
+    <h2>テキストで読込・コピー</h2>
+    <p>作業内容はこのブラウザに自動で保存されています。JSONの文章をコピーしたり、貼り付けて読み込んだりできます。</p>
+    <textarea id="dataText" spellcheck="false" aria-label="プロジェクトのJSON"></textarea>
+    <div class="dlg-actions">
+      <button class="mini" type="button" id="dataFile">ファイルから読み込む</button>
+      <button class="mini" type="button" id="dataCopy">コピー</button>
+      <button class="mini" type="button" id="dataSave">JSONを保存</button>
+      <button class="mini" type="button" id="dataClose">閉じる</button>
+      <button class="hubbtn" type="button" id="dataLoad">この内容を読み込む</button>
+    </div>
+    <input type="file" id="dataPick" accept=".json,application/json" hidden>
+  </div>
+</dialog>
+
+<dialog id="dlgQR">
+  <div class="dlg qr">
+    <h2>QRコードで転送</h2>
+    <p class="note" style="margin-top:0">PCとスマホの間で、いまの路線図をQRコードで移せます。通信は使いません。</p>
+    <div class="qrtabs" role="tablist">
+      <button type="button" class="mini" data-qtab="send" aria-pressed="true">送る（QRを表示）</button>
+      <button type="button" class="mini" data-qtab="recv" aria-pressed="false">受け取る（読み取り）</button>
+    </div>
+    <div id="qrSend">
+      <div class="qrbox"><canvas id="qrCanvas" width="10" height="10" aria-label="転送用のQRコード"></canvas></div>
+      <div class="qrstat" id="qrStat"></div>
+      <div class="qrctl">
+        <button type="button" class="mini" id="qrPrev">◀ 前へ</button>
+        <button type="button" class="mini" id="qrPlay">⏸ 停止</button>
+        <button type="button" class="mini" id="qrNext">次へ ▶</button>
+      </div>
+      <div class="qropt">
+        <span class="lbl" id="qrSpeedLbl">切り替え</span>
+        <div class="seg" id="qrSpeed" role="group" aria-labelledby="qrSpeedLbl"><button type="button" data-v="2200" aria-pressed="false">ゆっくり</button><button type="button" data-v="1300" aria-pressed="true">ふつう</button><button type="button" data-v="750" aria-pressed="false">はやい</button></div>
+        <span class="lbl" id="qrSizeLbl">1枚の量</span>
+        <div class="seg" id="qrSize" role="group" aria-labelledby="qrSizeLbl"><button type="button" data-v="250" aria-pressed="false">少なめ</button><button type="button" data-v="450" aria-pressed="true">ふつう</button><button type="button" data-v="800" aria-pressed="false">多め</button></div>
+      </div>
+      <p class="note">受け取る側の端末で「QRコードで転送 → 受け取る」を開き、このコードにカメラを向けてください。順番は問わず、読み逃した分は次の周回で読めます。全部そろうと自動で完了します。</p>
+    </div>
+    <div id="qrRecv" hidden>
+      <div class="qrcam"><video id="qrVideo" playsinline muted hidden></video></div>
+      <div class="qrprog" id="qrProg" aria-label="受信の進み具合"></div>
+      <div class="qrstat" id="qrRxMsg">送る側のQRコードを読み取ってください。</div>
+      <div class="dlg-actions" style="justify-content:center;flex-wrap:wrap">
+        <button type="button" class="mini" id="qrCamBtn">カメラで読み取る</button>
+        <button type="button" class="mini" id="qrShotBtn">写真を撮って読み取る</button>
+        <button type="button" class="mini" id="qrPickBtn">画像を選んで読み取る</button>
+        <button type="button" class="mini" id="qrResetBtn">最初からやり直す</button>
+      </div>
+      <div class="dlg-actions" style="justify-content:center"><button type="button" class="hubbtn" id="qrOpenBtn" hidden>この内容を開く</button></div>
+      <p class="note">カメラが使えない場合は「写真を撮って読み取る」か、QRを撮ったスクリーンショットを「画像を選んで読み取る」（複数選択可・貼り付けも可）で読み込めます。開くと現在の内容は置き換わりますが、元に戻す（Ctrl+Z）で戻せます。</p>
+      <input type="file" id="qrFileShot" accept="image/*" capture="environment" hidden>
+      <input type="file" id="qrFilePick" accept="image/*" multiple hidden>
+    </div>
+    <div class="dlg-actions"><button class="mini" type="button" id="qrClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgDup">
+  <div class="dlg">
+    <h2>同じ名前の路線があります</h2>
+    <p id="dupMsg" style="margin-top:0"></p>
+    <p class="note">上書きすると、その路線の形（点）を作り直します。色などの設定と路線のIDは残ります。駅は、同じ名前のものをそのまま使い、IDも変わりません（ほかの駅は消しません）。キャンセルすると何も変更しません。</p>
+    <div class="dlg-actions" id="dupBtns" style="flex-direction:column;align-items:stretch;gap:8px">
+      <button class="hubbtn" type="button" data-dup="overwrite" style="margin:0">既存の路線を上書きする</button>
+      <button class="hubbtn" type="button" data-dup="new" style="margin:0">新しい路線として作成する</button>
+      <button class="mini" type="button" data-dup="cancel">キャンセル（何も変更しない）</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgConfirm">
+  <div class="dlg">
+    <h2>確認</h2>
+    <p id="cfMsg" style="margin-top:0"></p>
+    <div class="dlg-actions">
+      <button class="mini" type="button" id="cfNo">やめる</button>
+      <button class="hubbtn" type="button" id="cfYes">削除する</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgSamples">
+  <div class="dlg">
+    <h2>サンプルを選ぶ</h2>
+    <p class="note" id="smpNote" style="margin-top:0"></p>
+    <div class="smplist" id="smpList"></div>
+    <div class="dlg-actions"><button class="mini" type="button" id="smpClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgBoard">
+  <div class="dlg">
+    <h2>ボード設定</h2>
+    <div id="boardBody"></div>
+    <div class="dlg-actions">
+      <button class="mini" type="button" id="boardReset">ボード設定を初期値に戻す</button>
+      <button class="hubbtn" type="button" id="boardClose">閉じる</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp">
+  <div class="dlg help">
+    <h2>使い方</h2>
+    <p class="note" style="margin:0">アプリの版 <span id="verApp"></span>　データ形式の版 <span id="verData"></span></p>
+    <h3>つくる</h3>
+    <ul>
+      <li>ツールバー（スマートフォンは画面下の操作ツールボックス）の「路線」を選び、クリックで点を置いていき、ダブルクリックかEnterで完成します。45°刻みに揃い、既存の線・駅・レーン位置に吸い付きます。</li>
+      <li>「駅」は路線の上をクリック。既存駅があるときは、等間隔の位置へ吸い付きます。路線の上に置くと、その路線に所属します。「ハブ駅」は縦横のレーン数を決めて、線が交わる所に置きます。「文字」は自由な文字を置きます。</li>
+      <li>既存の路線の端から線を引き始めると、延伸するか新しい路線にするかを選べます。</li>
+      <li>スマートフォンでは、路線や駅などを1つ置くと選択ツールに戻ります。</li>
+    </ul>
+    <h3>えらぶ・うごかす</h3>
+    <ul>
+      <li>線をクリックすると「点と点の間（区間）」、折れ点をクリックすると「点」を選べます。区間では実線／点線と、他の路線との交差（橋・弧）を選べます。「路線全体を選択」で路線ごと動かせます。</li>
+      <li>パソコンでは、キャンバスの下に浮いたツールバーがあります。スマートフォンでは画面下の操作ツールボックスに、選択・範囲選択・削除・移動と、元に戻す・やり直し・複製・選択削除・全選択・選択解除などがあります（並びは「設定 → ツールボックスの並び替え」）。拡大縮小は画面下の小さなボタンで行えます。各パネルの右上の×で隠せて、「表示」メニューから戻せます。</li>
+      <li>右側のパネルは、何も選んでいないときは「オプション」（描画モード・色など全体の設定）、何かを選ぶと「プロパティ」（選んだものの設定）に切り替わります。駅を選ぶと「個別」と「路線の共通」のタブが出ます。細かい項目は「詳細…」、色は色の見本を押すと開くウィンドウで選びます。項目名の横の「？」で説明が開きます。</li>
+      <li>パソコンでクリックすると、近くに名前と主な値だけの小さな窓が出ます（押すと右のプロパティへ）。編集できる窓は右クリックの「その場で編集」です。スマートフォンでは、操作ツールボックスの「プロパティ」で画面中央のダイアログを開いて編集します（何も選んでいなければオプション）。</li>
+      <li>リセットは、右クリックの「デフォルトに戻す…」から行います（スマートフォンはダイアログの末尾にもあります）。</li>
+    </ul>
+    <h3>駅番号</h3>
+    <ul><li>駅を選ぶと、通っている路線ごとに駅番号（文字）を入力できます。路線の色の枠（円か四角）で表示します。</li><li>位置は「駅と駅名の間」「駅の中（通常駅のみ。枠なし）」「駅の左・右・上・下（駅名と別の側）」から選べます（駅を選んで「詳細…」）。全体の既定はオプションの「駅番号（既定）」にあります。</li></ul>
+    <h3>ファイル</h3>
+    <ul>
+      <li>「サンプルを選ぶ」は、index.html と同じ場所の「Json/sample」フォルダーを直接見て、中の .json をすべて一覧にします（名前は、JSONの中のプロジェクト名）。サーバーがフォルダーの一覧を返さないときは、Json/sample/index.json にファイル名の並びがあればそれを使います。起動時の画面は、Json/index.json の start、なければ Json/start.json、Json/rosenzu-project.json の順に探します。取得できない場合は、内蔵のサンプルを使います。index.html はサーバー経由（GitHub Pages など）で開いてください（ファイルを直接開くと読み込めません）。</li>
+      <li>PCとスマホの間でデータを移すときは、「ファイル → QRコードで転送」を使います。送る側がQRコードを順に表示し、受け取る側がカメラで読み取ります。</li>
+      <li>パソコンでは、左にレイヤー、中央にキャンバス、右にオプションとプロパティ、下にツールバーが並びます。ツールバーの「▾」でグループ内のツールを切り替え、「配置…」で並べるもの（最大16個）を選べます。右端の「全・駅・線・字」で、選べる種類を絞れます。</li>
+      <li>レイヤー: 路線の見出しの「▶」で所属駅を開き、目のボタンで表示・非表示、錠のボタンでロック（路線は配下の駅もまとめて）、ドラッグで並べ替え（描画順は変わりません）、ダブルクリックで路線名を編集できます。「＋会社」で鉄道会社のグループを作り、路線をドラッグして入れます（会社名もダブルクリックで変更）。左下の路線一覧の見出しと並びは、このグループと並びを使います。スマートフォンは作成ツールの「レイヤー」から全画面で開きます。</li>
+      <li>カーブ（R）: 始点・角・終点をクリックすると、角が半径40の円弧になります。角の点を選ぶと、R（0〜200）とラウンドを変えられます。支線（B）: 本線の上から引き始めると、本線の色と関係を引き継ぎます。</li>
+      <li>右クリック: 複製・削除・ロック・プロパティ・所属確認・デフォルトに戻す・描画順（同じ種類の中で）など。項目は「設定 → 右クリックメニューの設定」で並べ替え・追加・外すができます。画像は「ツールバー → 画像」から置けます（路線より下に描きます）。</li>
+      <li>作業内容は自動では保存されません。「ファイル → 保存」で保存してください（右上に「● 未保存／保存済み」を表示します）。「ファイル」から保存（JSON）・開く・出力（PNG/SVG）ができます。開いたファイルと同じ名前で保存されます。</li>
+      <li>「設定 → ボード設定」で、プロジェクト名・デザイン・台紙サイズ・全体サイズ・吸着・グリッド表示・ガイド表示・背景色を変えられます。</li>
+      <li>各項目の細かい説明は「ヘルプ → 詳細ヘルプ」にあります。</li>
+    </ul>
+    <div class="dlg-actions"><button class="hubbtn" type="button" data-close="dlgHelp">閉じる</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgHelpX" aria-labelledby="hxTitle">
+  <div class="dlg helpx">
+    <div class="hxhead"><h2 id="hxTitle">詳細ヘルプ</h2><button class="pclose" type="button" data-close="dlgHelpX" aria-label="閉じる">×</button></div>
+    <div class="hxwrap"><nav class="hxtoc" id="hxToc" aria-label="目次"></nav><div class="hxbody" id="hxBody"><p class="note">読み込み中…</p></div></div>
+  </div>
+</dialog>
+
+<dialog id="dlgKeys">
+  <div class="dlg">
+    <h2>ショートカットキー</h2>
+    <table class="ktable">
+      <tr><td>選択 / 範囲選択 / 削除ツール</td><td>V / M / E</td></tr>
+      <tr><td>路線 / カーブ / 支線 / 複線化</td><td>L / R / B / D</td></tr>
+      <tr><td>駅 / ハブ駅 / 文字</td><td>S / H / T</td></tr>
+      <tr><td>表示を移動</td><td>Space+ドラッグ</td></tr>
+      <tr><td>拡大 / 縮小 / 全体表示</td><td>+ / - / 0（Ctrl+ホイールも可）</td></tr>
+      <tr><td>元に戻す / やり直し</td><td>Ctrl+Z / Ctrl+Shift+Z</td></tr>
+      <tr><td>複製 / 全選択</td><td>Ctrl+D / Ctrl+A</td></tr>
+      <tr><td>選択を削除</td><td>Delete / Backspace</td></tr>
+      <tr><td>選択を1px動かす（Shiftでグリッド幅）</td><td>矢印キー</td></tr>
+      <tr><td>保存</td><td>Ctrl+S</td></tr>
+      <tr><td>線を確定 / 1点戻す / 中止</td><td>Enter / Backspace / Esc</td></tr>
+      <tr><td>選択を解除</td><td>Esc（ツールボックスの「選択解除」も可）</td></tr>
+      <tr><td>吸着を一時的に外す</td><td>Alt</td></tr>
+      <tr><td>追加選択 / 自由な角度 / 追加選択の解除</td><td>Shift</td></tr>
+    </table>
+    <div class="dlg-actions"><button class="hubbtn" type="button" data-close="dlgKeys">閉じる</button></div>
+  </div>
+</dialog>
