@@ -263,6 +263,21 @@ function stLanesHTML(arr){
   }
   return h;
 }
+// 駅の今の向きを小さな図で見せる（「線の向き」ボタンの上）。路線の線は横で固定し、駅の形だけを向きに合わせて回す。図は表示だけで、向きはボタンで変える（2026-12-04）
+function stAngFig(s){
+  const S=state.s,g=geom(s,S),gap=SS(s,S).laneGap,W=150,H=110,cx=W/2,cy=H/2;
+  const k=Math.min(1.2,64/Math.max(g.h,1)),pw=g.w*k,ph=g.h*k,lw=Math.max(3,(S.lineWidth||10)*k),reach=52;
+  let lanes=[];
+  try{const inf=stationLaneInfo(s)[0];lanes=inf?inf.lanes.map(l=>({line:l.line,sy:inf.sy,m:l.m,n:inf.sy.count})):[];}catch(e){lanes=[];}
+  let gl='';
+  lanes.forEach(l=>{
+    const off=(l.m-(l.n-1)/2)*gap*k,oy=cy+off,occ=!!l.line,col=occ?(l.line.color||S.lineColor):'#9aa3a8';   // 路線は向きを固定（横）。回るのは駅だけ
+    gl+='<line x1="'+(cx-reach-10)+'" y1="'+oy+'" x2="'+(cx+reach+10)+'" y2="'+oy+'" stroke="'+esc(col)+'" stroke-width="'+(occ?lw:2.5)+'" stroke-linecap="round"'+(occ?'':' stroke-dasharray="4 4"')+'/>';
+  });
+  const pill='<rect x="'+(cx-pw/2)+'" y="'+(cy-ph/2)+'" width="'+pw+'" height="'+ph+'" rx="'+Math.min(pw,ph)/2+'" fill="'+esc(S.stFill||'#ffffff')+'" stroke="'+esc(S.stInk||'#333333')+'" stroke-width="'+Math.max(1.5,(S.stStroke||3)*k)+'" transform="rotate('+(g.rot||0)+' '+cx+' '+cy+')"/>';
+  const name={0:'横',90:'縦',135:'／',45:'＼'}[((s.ang||0)%180+180)%180]||((s.ang||0)+'°');
+  return '<div class="row stack"><label>今の駅の向き</label><div class="lanefig"><svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="今の駅の向き：'+esc(name)+'">'+gl+pill+'</svg></div></div>';
+}
 function detailStHTML(arr){
   const S=state.s,s=arr[0],allHub=arr.every(x=>x.kind==='hub'),allSt=arr.every(x=>x.kind!=='hub'),one=arr.length===1;
   let h='<section class="sec">';
@@ -272,7 +287,7 @@ function detailStHTML(arr){
     +'<div class="seg" role="group">'+ex.map(([v,l])=>'<button type="button" data-a="st.numPos" data-v="'+v+'" aria-pressed="'+(String(cur)===String(v))+'" title="'+(v===''?'全体の既定（'+NUMPOS_LABEL[S.numPos||'between']+'）に合わせる':'駅そのものに番号を入れる（囲みなし）')+'">'+l+'</button>').join('')+'</div></div></div>';
   h+='<p class="note" style="margin:0 0 10px">上・左・右・下は駅から見た向きです。中央の「間」は駅と駅名の間です。「駅の中」は駅そのものに番号を入れます（囲みなし）。</p>';
   if(one&&(allHub||allSt)){   // 1駅のときのレーンはプロパティ本体にある（2026-12-03）
-    if(allSt)h+='<div class="row"><label>線の向き</label>'+inSeg('st.ang',[[0,'横'],[90,'縦'],[135,'／'],[45,'＼']],s.ang,true)+'</div>';
+    if(allSt)h+=stAngFig(s)+'<div class="row"><label>線の向き</label>'+inSeg('st.ang',[[0,'横'],[90,'縦'],[135,'／'],[45,'＼']],s.ang,true)+'</div>';
     else h+='<p class="note keep">レーン数と揃えは、プロパティの「レーン」にあります。</p>';
     return h+'</section>';
   }
@@ -291,6 +306,7 @@ function detailStHTML(arr){
       if(one)h+=laneDiagram(s);
       h+='<p class="note" style="margin:0 0 8px">路線にスナップするレーンを選びます。</p>';
     }
+    if(arr.every(x=>((x.ang||0)%180+180)%180===((s.ang||0)%180+180)%180))h+=stAngFig(s);   // 向きが揃っているときだけ図を出す
     h+='<div class="row"><label>線の向き</label>'+inSeg('st.ang',[[0,'横'],[90,'縦'],[135,'／'],[45,'＼']],s.ang,true)+'</div>';
   }else h+='<p class="note">通常の駅とハブ駅が混ざっているため、レーンと向きは変えられません。</p>';
   return h+'</section>';
