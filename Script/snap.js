@@ -349,7 +349,7 @@ function latticeT(st,L,info,tc,S){
 //  ・交差する線・並行する線の駅: 駅の端と端をそろえる（同じ側の端どうし／反対側の端が接する）
 // 相手は線と直交する方向に PAR_RANGE 以内の駅だけ。動かすのは置いている駅だけで、線の上からは外さない
 const PAR_RANGE=200;
-function parallelT(st,L,info,tc,S){
+function parallelT(st,L,info,tc,S,cOff){
   const c0=polyAt(L,info,tc);
   if(!c0)return null;
   const ux=c0.ux,uy=c0.uy,nx=-uy,ny=ux,ang=angOfDir(ux,uy),R=Math.max(14,18/view.k);
@@ -375,10 +375,20 @@ function parallelT(st,L,info,tc,S){
       const d=polyAt(L,info,t);
       if(!d||Math.abs(d.ux-ux)>1e-3||Math.abs(d.uy-uy)>1e-3)continue;   // 線が曲がった先には合わせない
       if(!mates.every(m=>Math.abs(t-m.t)>=m.half+half-0.5))continue;   // 同じ線の駅と重なる位置は飛ばす（等間隔はここでは見ない）
+      if(overlapsAt(tmp,d.x+cOff[0],d.y+cOff[1],S))continue;   // 他の線の駅（そろえる相手も含む）と重なる位置も飛ばす
       if(!best||Math.abs(da)<best.d)best={t:clamp(t,0,info.total),d:Math.abs(da)};
     }
   }
   return best?best.t:null;
+}
+// 駅を (x,y) に置いたとき、ほかの駅と重なるか（辺が接するだけなら重なりにしない）
+function overlapsAt(st,x,y,S){
+  const a=stBB(Object.assign({},st,{x,y}),S);
+  return state.stations.some(o=>{
+    if(o.id===st.id)return false;
+    const b=stBB(o,S);
+    return Math.min(a[2],b[2])-Math.max(a[0],b[0])>0.5&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>0.5;
+  });
 }
 // 駅の間隔(40px)を保つ相手は、同じ向きの路線上の駅（とハブ駅）だけ。交差する別の路線の駅は対象外にする
 function sameTrack(o,ang){return o.kind==='hub'||((((o.ang||0)%180)+180)%180)===ang;}
@@ -412,7 +422,7 @@ function snapHub(st,p){
     const L=sg.L,info=polyInfo(L),pr=polyProject(L,info,p.x,p.y);
     if(pr){
       const d0=polyAt(L,info,pr.t),offAlong=ox*d0.ux+oy*d0.uy;
-      let t=parallelT(st,L,info,pr.t-offAlong,S);
+      let t=parallelT(st,L,info,pr.t-offAlong,S,[-(ox-offAlong*d0.ux),-(oy-offAlong*d0.uy)]);
       if(t===null)t=latticeT(st,L,info,pr.t-offAlong,S);
       if(t!==null){
         const d=polyAt(L,info,clamp(t+offAlong,0,info.total));
@@ -478,7 +488,8 @@ function snapStation(st,p){
   if(!end&&line&&!onArc){
     // 路線全体で、端または置いてある駅を基準に、駅の間隔ごとの位置へ吸着
     const L=line.L,info=polyInfo(L),pr=polyProject(L,info,p.x,p.y);
-    let t=pr?parallelT(st,L,info,pr.t,S):null;
+    let t=null;
+    if(pr){const d1=polyAt(L,info,pr.t),[mx,my]=normalOf({ang:angOfDir(d1.ux,d1.uy)});t=parallelT(st,L,info,pr.t,S,[-mx*off0,-my*off0]);}
     if(t===null&&pr)t=latticeT(st,L,info,pr.t,S);
     if(t!==null){
       const d=polyAt(L,info,t);
