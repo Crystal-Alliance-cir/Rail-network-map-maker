@@ -383,7 +383,7 @@ dialog::backdrop{background:rgba(18,18,20,.5)}
 .dsgnbtn b{font-size:12px}.dsgnbtn small{font-size:11px;color:var(--ink3);line-height:1.35}
 .dsgnbtn svg{background:#fff;border-radius:6px;width:100%;height:auto}
 .tutstage{background:#fff;border:1px solid var(--rule2);border-radius:12px;margin:6px 0 10px}
-.tutstage svg{display:block;width:100%;height:auto;max-height:max(90px,calc((92vh - 6px)/var(--u,1) - 240px))}   /* 低い画面でも文とボタンが画面内に収まるよう、図の高さを画面の高さに合わせて縮める（図は縦横比を保って中央に縮小） */
+.tutstage svg{display:block;width:100%;height:auto}
 .tuttext{min-height:4.5em;line-height:1.6}
 .tutstage .tl{fill:none;stroke:#2D9CDB;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
 .tutstage .tl.done{stroke-dasharray:none;animation:none}
