@@ -891,3 +891,52 @@ function openHelpX(){
   }).catch(()=>{body.innerHTML='<p class="note">詳細ヘルプを読み込めませんでした（HTML/help.html）。</p>';});
 }
 $('#hxToc').addEventListener('click',e=>{const a=e.target.closest('[data-hx]');if(!a)return;e.preventDefault();const h=document.getElementById(a.dataset.hx),b=$('#hxBody');if(h)b.scrollTo({top:h.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop,behavior:'smooth'});});   // 本文だけを縦に動かす（ダイアログごと横にずれないように）
+/* ================= パッチノート（PatchNotes/index.json の一覧から、各MDファイルを読み込んで表示する） ================= */
+const PATCH_DIR='PatchNotes/';
+let pnList=null;
+function mdInline(s){   // 1行の中の記法（エスケープしてから、コード・太字・リンクだけ置き換える）
+  const codes=[];
+  s=esc(s).replace(/`([^`]+)`/g,(_,c)=>{codes.push(c);return '\u0000'+(codes.length-1)+'\u0000';});
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>'<code>'+codes[+i]+'</code>');
+}
+function mdToHTML(md){   // パッチノート用の簡易Markdown（見出し・箇条書き・番号付き・段落・コードブロック・区切り線）
+  const out=[],lines=String(md).replace(/\r\n?/g,'\n').split('\n');
+  let list=null,para=[],code=null;
+  const flushP=()=>{if(para.length){out.push('<p>'+para.map(mdInline).join('<br>')+'</p>');para=[];}};
+  const flushL=()=>{if(list){out.push('<'+list.t+'>'+list.items.map(x=>'<li>'+mdInline(x)+'</li>').join('')+'</'+list.t+'>');list=null;}};
+  for(const ln of lines){
+    if(code){if(/^```/.test(ln)){out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>');code=null;}else code.push(ln);continue;}
+    if(/^```/.test(ln)){flushP();flushL();code=[];continue;}
+    let m;
+    if((m=ln.match(/^(#{1,4})\s+(.*)$/))){flushP();flushL();const lv=Math.min(m[1].length+2,6);out.push('<h'+lv+'>'+mdInline(m[2])+'</h'+lv+'>');continue;}
+    if(/^\s*(-{3,}|\*{3,})\s*$/.test(ln)){flushP();flushL();out.push('<hr>');continue;}
+    if((m=ln.match(/^\s*[-*+]\s+(.*)$/))){flushP();if(!list||list.t!=='ul'){flushL();list={t:'ul',items:[]};}list.items.push(m[1]);continue;}
+    if((m=ln.match(/^\s*\d+[.)]\s+(.*)$/))){flushP();if(!list||list.t!=='ol'){flushL();list={t:'ol',items:[]};}list.items.push(m[1]);continue;}
+    if(!ln.trim()){flushP();flushL();continue;}
+    flushL();para.push(ln.trim());
+  }
+  if(code)out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>');
+  flushP();flushL();return out.join('\n');
+}
+async function showPatchNote(i){
+  const body=$('#pnBody'),n=pnList&&pnList[i];if(!n)return;
+  for(const a of $('#pnToc').querySelectorAll('[data-pn]'))a.classList.toggle('on',+a.dataset.pn===i);
+  body.innerHTML='<p class="note">読み込み中…</p>';
+  try{body.innerHTML=mdToHTML(await fetchText(PATCH_DIR+encodeURIComponent(n.file),6000));body.scrollTop=0;}
+  catch(_){body.innerHTML='<p class="note">パッチノートを読み込めませんでした（'+esc(PATCH_DIR+n.file)+'）。</p>';}
+}
+async function openPatchNotes(){
+  const body=$('#pnBody'),toc=$('#pnToc');
+  showDlg($('#dlgPatch'));
+  if(pnList)return;
+  try{
+    const o=JSON.parse(await fetchText(PATCH_DIR+'index.json',3500));
+    pnList=(Array.isArray(o)?o:(o&&o.notes)||[]).map(x=>typeof x==='string'?{file:x,title:x.replace(/\.md$/i,'')}:x).filter(x=>x&&okRelFile(x.file));
+  }catch(_){pnList=null;body.innerHTML='<p class="note">パッチノートの一覧を読み込めませんでした（'+PATCH_DIR+'index.json）。</p>';return;}
+  if(!pnList.length){body.innerHTML='<p class="note">パッチノートはまだありません。</p>';return;}
+  toc.innerHTML=pnList.map((n,i)=>'<a href="#" data-pn="'+i+'">'+esc(n.title||n.file)+'</a>').join('');
+  showPatchNote(0);   // 一覧の先頭（最新）を開く
+}
+$('#pnToc').addEventListener('click',e=>{const a=e.target.closest('[data-pn]');if(!a)return;e.preventDefault();showPatchNote(+a.dataset.pn);});

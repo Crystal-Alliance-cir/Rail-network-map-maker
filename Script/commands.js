@@ -58,6 +58,7 @@ function runCmd(c){
     case 'help':showDlg($('#dlgHelp'));break;
     case 'keys':showDlg($('#dlgKeys'));break;
     case 'helpx':openHelpX();break;
+    case 'patch':openPatchNotes();break;
     case 'desel':sel=new Set();selVi=-1;selSeg=null;selWhole=false;onSelChange();requestRender();break;
   }
 }
@@ -93,7 +94,7 @@ const MENUS=[
     {t:'UIの大きさ: 画面に合わせる',c:'ui:auto',chk:()=>prefs.uiScale==='auto'},{t:'UIの大きさ: 小さめ',c:'ui:s',chk:()=>prefs.uiScale==='s'},{t:'UIの大きさ: 標準',c:'ui:m',chk:()=>prefs.uiScale==='m'},{t:'UIの大きさ: 大きめ',c:'ui:l',chk:()=>prefs.uiScale==='l'},'-',
     {t:'テーマ: 自動',c:'theme:auto',chk:()=>prefs.theme==='auto'},{t:'テーマ: ライト',c:'theme:light',chk:()=>prefs.theme==='light'},{t:'テーマ: ダーク',c:'theme:dark',chk:()=>prefs.theme==='dark'}]},
   {label:'設定',items:[{t:'ボード設定…',c:'board'},{t:'オプションの並び替え…',c:'order:opt'},{t:'キャンバス内路線一覧の並び替え…',c:'order:co'},{t:'ツールバーの配置…',c:'tbedit'},{t:'ツールボックスの並び替え…',c:'tbxedit'},{t:'右クリックメニューの設定…',c:'ctxedit'},'-',{t:'オプション（スマートフォン）…',c:'qopt'}]},
-  {label:'ヘルプ',items:[{t:'操作チュートリアル',c:'tutorial'},{t:'使い方',c:'help'},{t:'詳細ヘルプ',c:'helpx'},{t:'ショートカットキー',c:'keys'}]}
+  {label:'ヘルプ',items:[{t:'操作チュートリアル',c:'tutorial'},{t:'使い方',c:'help'},{t:'詳細ヘルプ',c:'helpx'},{t:'ショートカットキー',c:'keys'},'-',{t:'パッチノート',c:'patch'}]}
 ];
 const menubar=$('#menubar');
 let popEl=null,popIdx=-1;
