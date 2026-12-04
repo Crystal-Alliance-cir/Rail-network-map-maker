@@ -2,7 +2,7 @@
 function laneHosts(){return (state.dts&&state.dts.length)?state.stations.concat(state.dts.filter(d=>!d.hidden&&d!==snapSelf)):state.stations;}
 function getObj(key){
   const i=key.indexOf(':'),k=key.slice(0,i),id=+key.slice(i+1);
-  const obj=k==='line'?getL(id):k==='st'?getS(id):k==='text'?getT(id):k==='img'?getImg(id):k==='dt'?getDt(id):null;
+  const obj=k==='line'?getL(id):k==='st'?getS(id):k==='text'?getT(id):k==='img'?getImg(id):k==='dt'?getDt(id):k==='link'?getLink(id):null;
   return obj?{k,id,obj}:null;
 }
 function singleSel(){
@@ -810,6 +810,27 @@ function visibleView(st){
   v.cx=(st.cx||[]).filter(c=>!hl.has(c.a)&&!hl.has(c.b));
   return v;
 }
+// 乗換（駅と駅をつなぐ線）。駅の中心どうしを直線で結び、駅がその上に描かれる
+function linkPrims(st,S,P){
+  if(!st.links||!st.links.length)return;
+  const sm=new Map(st.stations.map(s=>[s.id,s]));
+  for(const k of st.links){
+    const a=sm.get(k.a),b=sm.get(k.b);if(!a||!b)continue;
+    const ga=geom(a,SS(a,S)),gb=geom(b,SS(b,S));
+    const W=Math.max(4,Math.min(ga.w,ga.h,gb.w,gb.h)*0.6),sw=S.stStroke||2,pts=[[a.x,a.y],[b.x,b.y]],o={k:'link',id:k.id},bb=bbPts(pts,W/2);
+    if(k.style==='double'){
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len*W/2,ny=dx/len*W/2,lw=Math.max(1.5,sw*0.8);
+      P.push({t:'poly',pts,c:'rgba(0,0,0,0)',w:W,r:0,dash:null,o,bb,link:true});   // 選ぶための見えない幅
+      for(const s of [1,-1])P.push({t:'poly',pts:[[a.x+nx*s,a.y+ny*s],[b.x+nx*s,b.y+ny*s]],c:S.stInk,w:lw,r:0,dash:null,o:null,bb,link:true});
+    }else if(k.style==='dash'){
+      P.push({t:'poly',pts,c:'rgba(0,0,0,0)',w:W,r:0,dash:null,o,bb,link:true});
+      P.push({t:'poly',pts,c:S.stInk,w:Math.max(2,sw),r:0,dash:[true],o:null,bb,link:true});
+    }else{
+      P.push({t:'poly',pts,c:S.stInk,w:W,r:0,dash:null,o,bb,link:true});
+      P.push({t:'poly',pts,c:S.stFill,w:Math.max(1,W-2*sw),r:0,dash:null,o:null,bb,link:true});
+    }
+  }
+}
 function build(st){
   st=visibleView(st||state);
   const S=st.s,P=[];
@@ -836,6 +857,7 @@ function build(st){
     }
     P.push({t:'poly',pts:L.pts,c:L.color||S.lineColor,w,sw:L.sw?L.sw.map(v=>v>0?v*(S.scale||1):w):null,r:L.r||0,dash:L.dash||null,hops,gaps,vc:cornerSpec(L,w),o:{k:'line',id:L.id},bb});
   }
+  linkPrims(st,S,P);   // 乗換は路線より上、駅より下
   for(const s of st.stations)if(s.kind!=='hub')pillPrims(s,S,P);
   for(const s of st.stations)if(s.kind==='hub')pillPrims(s,S,P);
   const posMap=effectivePos(st);

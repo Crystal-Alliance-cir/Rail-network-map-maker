@@ -488,6 +488,13 @@ dialog::backdrop{background:rgba(18,18,20,.5)}
 .lyr .mv{display:none}
 @media (pointer:coarse){.lyr{min-height:40px}.lyr .ic{width:36px;height:36px}.lyr .mv{display:inline-grid}}
 .lyr .chip{flex:none}
+/* 所属路線・駅番号の一覧（☑ 番号 路線名） */
+.membnum{display:flex;flex-direction:column;gap:4px;margin:0 0 6px}
+.mnrow{display:flex;align-items:center;gap:8px;min-height:32px}
+.mnrow input[type=checkbox]{flex:none;width:18px;height:18px;margin:0}
+.mnrow .mnnum{flex:none;width:72px;height:28px;padding:0 6px;border:1.5px solid var(--rule2);border-radius:var(--rr,7px);background:var(--field);color:var(--ink);font:inherit;font-size:12.5px}
+.mnrow .mnname{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnrow.on .mnname{color:var(--ink);font-weight:600}
 /* プロパティのタブ・説明の？・小見出し・PCの簡易版 */
 .ptabs{display:flex;gap:0;margin:10px 12px 0;border:1.5px solid var(--rule2);border-radius:var(--rr,7px);overflow:hidden}
 .ptabs button{flex:1;height:32px;border:0;background:var(--field);color:var(--ink2);font-size:12.5px;cursor:pointer}

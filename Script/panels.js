@@ -495,7 +495,7 @@ function lyrMove(o,dir){
 const TB_ITEMS=[
   {id:'g:move',label:'選択・移動系',tools:['marquee','erase','pan']},
   {id:'g:line',label:'路線系',tools:['line','curve','branch','dt']},
-  {id:'g:station',label:'駅',tools:['station','hub']},
+  {id:'g:station',label:'駅',tools:['station','hub','link']},
   {id:'text',label:'文字',tools:['text']},
   {id:'g:image',label:'画像系',cmd:'image',icon:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg>',short:'画像'},
   {id:'undo',label:'元に戻す',cmd:'undo'},
@@ -710,11 +710,11 @@ const qeEl=document.getElementById('qedit');
 const isPhoneUI=()=>matchMedia('(max-width:860px)').matches;
 function qeTitle(){
   if(qeMode==='opt')return 'オプション';
-  if(qeMode==='peek'){const it=selObjs();if(it.length===1){const o=it[0];return o.k==='line'?'路線':o.k==='st'?(o.obj.kind==='hub'?'ハブ駅':'駅'):o.k==='img'?'画像':o.k==='dt'?'複線化':'文字';}}
+  if(qeMode==='peek'){const it=selObjs();if(it.length===1){const o=it[0];return o.k==='line'?'路線':o.k==='st'?(o.obj.kind==='hub'?'ハブ駅':'駅'):o.k==='img'?'画像':o.k==='dt'?'複線化':o.k==='link'?'乗換':'文字';}}
   const items=selObjs();
   if(!items.length)return selCx?'交差':'編集';
   if(items.length>1)return items.length+'個を選択中';
-  const o=items[0];return o.k==='line'?(selVi>=0&&!selWhole?'路線の点':selSeg&&!selWhole?'路線の区間':'路線')+'：'+lineLabel(o.obj):o.k==='st'?(o.obj.kind==='hub'?'ハブ駅':'駅')+'：'+(o.obj.text||'（名前なし）'):o.k==='img'?'画像':o.k==='dt'?'複線化':'文字';
+  const o=items[0];return o.k==='line'?(selVi>=0&&!selWhole?'路線の点':selSeg&&!selWhole?'路線の区間':'路線')+'：'+lineLabel(o.obj):o.k==='st'?(o.obj.kind==='hub'?'ハブ駅':'駅')+'：'+(o.obj.text||'（名前なし）'):o.k==='img'?'画像':o.k==='dt'?'複線化':o.k==='link'?'乗換':'文字';
 }
 function renderQE(h){
   if(!qeOpen)return;
