@@ -6,7 +6,7 @@ function isLockedO(o){
   if(o.k==='st')return (x.obj.lineIds||[]).some(id=>{const L=getL(id);return L&&L.lock;});   // 路線のロックは、配下の駅にも効く
   return false;
 }
-function kindOK(k){return selKind==='all'||selKind===k||(k==='dt'&&selKind==='line');}
+function kindOK(k){return selKind==='all'||selKind===k||((k==='dt'||k==='link')&&selKind==='line');}
 function pickable(o){return hitAny||(kindOK(o.k)&&!isLockedO(o));}
 function dtHit(p,tol){
   for(const d of (state.dts||[]).slice().reverse()){if(d.hidden)continue;const o={k:'dt',id:d.id};if(!pickable(o))continue;const g=geom(d,state.s),dx=p.x-d.x,dy=p.y-d.y,t=rad(-g.rot),c=Math.cos(t),sn=Math.sin(t);if(Math.abs(dx*c-dy*sn)<=g.w/2+tol&&Math.abs(dx*sn+dy*c)<=g.h/2+tol)return o;}
@@ -315,6 +315,7 @@ function onDown(e){
   if(tool==='line')return lineDown(e,p,dbl);
   if(tool==='station'||tool==='hub')return placeStation(e,p);
   if(tool==='dt')return placeDt(e,p);
+  if(tool==='link')return linkDown(e,p);
   if(tool==='text')return placeText(e,p);
   if(tool==='erase')return eraseDown(e,p);
   if(tool==='marquee')return marqueeDown(e,p);
@@ -328,6 +329,7 @@ function eraseDown(e,p){
   if(hit.k==='line'){state.lines=state.lines.filter(L=>L.id!==hit.id);removeLineRefs([hit.id]);}
   else if(hit.k==='st')state.stations=state.stations.filter(s=>s.id!==hit.id);
   else if(hit.k==='text')state.texts=state.texts.filter(t=>t.id!==hit.id);
+  else if(hit.k==='link')state.links=(state.links||[]).filter(k=>k.id!==hit.id);
   sel=new Set();selVi=-1;
   commit();onSelChange();requestRender();
   if(touch)toast('削除しました',{label:'元に戻す',fn:undo});
@@ -427,6 +429,34 @@ function placeDt(e,p){
   backToSelect();
 }
 // 複線化オブジェクトの表示（編集画面だけ。PNG・SVGには入らない）: レーンごとの ◯ を ｜ でつなぐ
+// 乗換ツール: 1つ目の駅をクリック → 2つ目の駅をクリックでつなぐ（同じ駅をもう一度押すか Esc で取り消し）
+let linkA=null,linkHover=null;
+function linkStationAt(e,p){
+  const touch=e.pointerType==='touch',c=touch?hitAll(p,16):null;
+  if(c){const h=c.find(x=>x.o.k==='st');return h?h.o.id:null;}
+  const tol=8/view.k,P=build();
+  for(let i=P.length-1;i>=0;i--){const q=P[i];if(!q.o||q.o.k!=='st'||q.t!=='rr')continue;const dx=p.x-q.cx,dy=p.y-q.cy,t=rad(-q.rot),c2=Math.cos(t),s2=Math.sin(t),lx=dx*c2-dy*s2,ly=dx*s2+dy*c2;if(Math.abs(lx)<=q.ow/2+tol&&Math.abs(ly)<=q.oh/2+tol)return q.o.id;}
+  return null;
+}
+function linkDown(e,p){
+  const id=linkStationAt(e,p);
+  if(id==null){if(linkA!=null){linkA=null;updateHint();requestRender();}else toast('つなぐ駅をクリックしてください');return;}
+  if(linkA==null||!getS(linkA)){linkA=id;updateHint();requestRender();return;}
+  if(id===linkA){linkA=null;updateHint();requestRender();return;}
+  const a=linkA,b=id;linkA=null;
+  if((state.links||[]).some(k=>(k.a===a&&k.b===b)||(k.a===b&&k.b===a))){toast('この2駅はもうつながっています');updateHint();requestRender();return;}
+  const k={id:nid(),a,b,style:'bar'};state.links.push(k);
+  sel=new Set(['link:'+k.id]);selVi=-1;selSeg=null;selWhole=true;commit();onSelChange();updateHint();requestRender();
+  backToSelect();
+}
+function drawLinkPending(){
+  if(tool!=='link'||linkA==null)return;const s=getS(linkA);if(!s)return;
+  const k=view.k,g=geom(s,SS(s,state.s));
+  ctx.save();ctx.strokeStyle=css.guide;ctx.lineWidth=2/k;ctx.setLineDash([5/k,4/k]);
+  ctx.strokeRect(s.x-g.w/2-5/k,s.y-g.h/2-5/k,g.w+10/k,g.h+10/k);
+  if(linkHover){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(linkHover.x,linkHover.y);ctx.stroke();}
+  ctx.restore();
+}
 function drawDts(){
   const D=(state.dts||[]).filter(d=>!d.hidden);
   if(!D.length&&!(tool==='dt'&&ghost))return;
@@ -599,7 +629,7 @@ function selectDown(e,p,dbl){
 function beginMove(e,p){
   const snap0=new Map();
   for(const key of sel){
-    const o=getObj(key);if(!o||isLockedO(o))continue;   // ロック中は動かさない
+    const o=getObj(key);if(!o||isLockedO(o)||o.k==='link')continue;   // ロック中は動かさない。乗換は駅に付いてくるので動かさない
     if(o.k==='line')snap0.set(key,o.obj.pts.map(q=>[q[0],q[1]]));
     else snap0.set(key,{x:o.obj.x,y:o.obj.y});
   }
@@ -691,6 +721,7 @@ function onMove(e){
   $('#coord').textContent='x '+Math.round(p.x)+'  y '+Math.round(p.y);
   lastMoveEv=e;
   if(isDragging()){const [vx,vy]=edgeVec(e);if((vx||vy)&&!edgeRAF)edgeRAF=requestAnimationFrame(edgeTick);}
+  if(tool==='link'&&linkA!=null&&!drag){linkHover=p;requestRender();}
   if(drag){
     if(drag.type==='pan'){view.x=drag.vx+(e.clientX-drag.sx);view.y=drag.vy+(e.clientY-drag.sy);requestRender();return;}
     if(drag.type==='marquee'){drag.b=p;requestRender();return;}
@@ -937,6 +968,7 @@ function deleteSel(){
   state.texts=state.texts.filter(t=>!sel.has('text:'+t.id));
   state.images=(state.images||[]).filter(m=>!sel.has('img:'+m.id));
   state.dts=(state.dts||[]).filter(d=>!sel.has('dt:'+d.id));
+  state.links=(state.links||[]).filter(k=>!sel.has('link:'+k.id));
   sel=new Set();selVi=-1;selSeg=null;selWhole=false;commit();onSelChange();requestRender();
 }
 function duplicateSel(opts){

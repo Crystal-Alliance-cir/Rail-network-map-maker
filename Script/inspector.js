@@ -4,6 +4,7 @@ function setTool(t){
   if(t==='curve'||t==='branch'){t='line';}
   if(drawing&&(t!=='line'||(want==='curve')!==lineCurve||(want==='branch')!==lineBranch))finishLine();
   lineCurve=want==='curve'&&t==='line';lineBranch=want==='branch'&&t==='line';
+  if(t!=='link'){linkA=null;linkHover=null;}
   if(typeof qeOpen!=='undefined'&&qeOpen&&qeMode!=='opt')closeQE();
   tool=t;hoverPt=null;ghost=null;guides=[];
   if(typeof TB_ITEMS!=='undefined'){for(const it of TB_ITEMS)if(it.tools&&it.tools.includes(want))tbCur[it.id]=want;setTimeout(renderTB,0);}
@@ -27,7 +28,7 @@ function updateToolOpts(){
       +'<span class="lbl">所属</span><span class="note" style="margin:0">置いた路線に自動で所属</span>';
   }else el.innerHTML='';
 }
-const MODE_NAME={select:'選択・移動',marquee:'範囲選択',erase:'削除（タップで消す）',pan:'表示の移動',line:'路線を引く',curve:'カーブ',branch:'支線',dt:'複線化',station:'駅を置く',hub:'ハブ駅を置く',text:'文字を置く'};
+const MODE_NAME={select:'選択・移動',marquee:'範囲選択',erase:'削除（タップで消す）',pan:'表示の移動',line:'路線を引く',curve:'カーブ',branch:'支線',dt:'複線化',station:'駅を置く',hub:'ハブ駅を置く',link:'乗換をつなぐ',text:'文字を置く'};
 function updateHint(){
   const S=state.s;
   $('#modeChip').textContent=(MODE_NAME[tool==='line'?(lineCurve?'curve':lineBranch?'branch':'line'):tool]||'')+'モード';
@@ -38,6 +39,7 @@ function updateHint(){
     line:drawing?'クリックで点を追加、ダブルクリックかEnterで確定。Backspaceで1点戻る。Shiftで自由な角度。':'クリックで始点を置きます。45°刻みに揃い、既存の線・駅・レーン位置に吸い付きます。既存路線の端から始めると延伸か新規かを選べます。',
     station:'線の近くをクリックすると線上に置かれ、隣の駅とは'+S.stGap+'pxあけて揃います。Altで吸着を一時的に外せます。',
     hub:'線が交わる所の近くをクリックすると、交点に置かれます。縦横のレーン数は下のバーで選べます。',
+    link:linkA!=null?'つなぐ相手の駅をクリックします（同じ駅をもう一度押すか Esc で取り消し）。':'乗換でつなぐ1つ目の駅をクリックします。',
     text:'クリックした位置に文字を置きます。',
     pan:'ドラッグで表示を動かします。'
   };
@@ -114,6 +116,7 @@ function stSection(s){
   h+='<div class="row"><label>種類</label>'+inSeg('st.kind',[['st','通常'],['hub','ハブ']],s.kind)+'</div>';
   h+='<div class="row"><label>名前</label>'+inTxt('st.text',s.text,{ph:'駅名'})+'</div>';
   h+='<div class="row"><label>透過</label>'+inChk('st.trans',!!s.trans,'背景を薄くする').replace('<label class="chk"','<label class="chk" title="駅の背景を30%にして、中を通る路線を見せる"')+'</div>';
+  h+='<h3 class="sub">レーン</h3>'+stLanesHTML([s]);   // 2026-12-03: レーン数・レーン揃えは「詳細」から出して、ここに置く
   // 種類（通常／ハブ）を切り替えても、並びは組み替えない（ハブ駅では、使わない項目を薄く表示する）
   const eff=effectivePos(state).get(s.id)||s.pos;
   const pad=inDir('st.pos',eff,{center:['none','なし'],names:{none:'ラベルを表示しない'}});
@@ -123,17 +126,17 @@ function stSection(s){
     :(s.autoLabel===false?'<p class="note">手で選んだ位置です。自動に戻すときは「デフォルトに戻す」。</p>':'<p class="note">重なるときは自動で反対側へ。</p>');
   h+='<div class="row"><label>文字の向き</label>'+inWriting('st.vert',s.vert)+'</div>';
   h+='<div class="row"><label>折り返し</label>'+(hub?'<fieldset class="dimfs" disabled>'+inChk('st.wrap',!!s.wrap,'自動で折り返す')+'</fieldset>':inChk('st.wrap',!!s.wrap,'自動で折り返す').replace('<label class="chk"','<label class="chk" title="表示領域に収まらないとき次の行へ。縦書きは右から左へ列を折り返す"'))+'</div>';
-  {
-    const ls=stationLines(s,state),nm=s.nums||{};
-    h+='<h3 class="sub">駅番号</h3>';
-    if(ls.length){for(const L of ls)h+='<div class="row"><label class="lnlab"><i class="chip" style="background:'+esc(L.color||S.lineColor)+'"></i><span>'+esc(lineLabel(L))+'</span></label>'+inTxt('stnum.'+L.id,nm[L.id]||'',{ph:'例: A01'})+'</div>';}
-    else h+='<div class="row"><label>番号</label>'+inTxt('stnum.0',nm['0']||'',{ph:'例: A01'})+'</div>';
+  {   // 2026-12-03: 所属路線と駅番号を1つの一覧に（☑ 駅番号 路線名）
+    const nm=s.nums||{};
+    h+='<h3 class="sub">所属路線・駅番号</h3>';
+    if(state.lines.length)h+='<div class="membnum">'+state.lines.map(L=>{const on=(s.lineIds||[]).includes(L.id);
+      return '<div class="mnrow'+(on?' on':'')+'"><input type="checkbox" data-a="stline.'+L.id+'"'+(on?' checked':'')+' aria-label="'+esc(lineLabel(L))+'に所属"><input type="text" class="mnnum" data-a="stnum.'+L.id+'" value="'+esc(nm[L.id]||'')+'" placeholder="番号" aria-label="'+esc(lineLabel(L))+'の駅番号" spellcheck="false" autocomplete="off"><span class="mnname"><i class="chip" style="background:'+esc(L.color||S.lineColor)+'"></i>'+esc(lineLabel(L))+'</span></div>';}).join('')+'</div>';
+    else h+='<div class="row"><label>番号</label>'+inTxt('stnum.0',nm['0']||'',{ph:'例: A01'})+'</div><p class="note keep">路線がありません。</p>';
   }
-  h+='<h3 class="sub">所属路線</h3>';
-  h+='<div class="memb">'+(state.lines.length?state.lines.map(L=>'<label class="chk"><input type="checkbox" data-a="stline.'+L.id+'"'+((s.lineIds||[]).includes(L.id)?' checked':'')+'><i class="chip" style="background:'+esc(L.color||S.lineColor)+'"></i>'+esc(lineLabel(L))+'</label>').join(''):'<span class="note" style="margin:0">路線がありません</span>')+'</div>'
+  h+=''
     +'<div class="btns"><button type="button" class="mini" data-act="nearmemb">近くの路線を所属にする</button></div>'
     +'<p class="note">線に重ねただけでは所属しません。</p>';
-  h+='<div class="btns"><button type="button" class="mini" data-act="detail">詳細…（番号の位置・レーン・向き）</button></div>';
+  h+='<div class="btns"><button type="button" class="mini" data-act="detail">詳細…（番号の位置・線の向き）</button></div>';
   return h+'</section>';
 }
 // プロパティのタブ: 駅は「個別」と「路線の共通」。路線を選んだときは共通だけ（タブなし）
@@ -226,9 +229,34 @@ function peekHTML(){
   }else if(o.k==='text')h+=r('文字','<b>'+esc(String(x.text||'').slice(0,30))+'</b>');
   else if(o.k==='img')h+=r('画像',esc(x.name||''))+r('大きさ',Math.round(x.w)+'×'+Math.round(x.h));
   else if(o.k==='dt')h+=r('レーン',(x.lanes||1)+'本');
+  else if(o.k==='link'){const a=getS(x.a),b=getS(x.b);h+=r('乗換',esc((a&&a.text)||'?')+' ⇔ '+esc((b&&b.text)||'?'));}
   return h+'<p class="pkhint">クリックでプロパティを開く</p>';
 }
 // 駅の詳細設定ウィンドウ（番号の位置・レーン一式・線の向き）。複数選択では共通の項目を変える
+// 駅1つのレーン（プロパティ本体に出す。2026-12-03）
+// 乗換のプロパティ（仮）: 見た目はユーザーが別に考えるので、いまは何と何がつながっているかの表示だけ
+function linkSectionTmp(k){
+  const a=getS(k.a),b=getS(k.b),nm=s=>s?esc(s.text||'（名前なし）'):'?';
+  return '<section class="sec"><h2>乗換</h2><p class="note keep">'+nm(a)+' ⇔ '+nm(b)+'</p></section>';
+}
+function stLanesHTML(arr){
+  const s=arr[0];let h='';
+  if(s.kind==='hub'){
+    const l=hubLanes(s);
+    h+=hubLanesControl('st.lanesX','レーン数 横',l.x)+hubLanesControl('st.lanesY','レーン数 縦',l.y);
+    h+='<div class="row"><label></label><label class="chk"><input type="checkbox" data-pref="manualLanes"'+((prefs.manualLanes||l.x>LANE_SLIDER_MAX||l.y>LANE_SLIDER_MAX)?' checked':'')+((l.x>LANE_SLIDER_MAX||l.y>LANE_SLIDER_MAX)?' disabled':'')+'> 手動入力（最大'+MAXL+'）</label></div>';
+    if(l.x>1)h+='<div class="row"><label>横の揃え</label>'+inAlign('st.alignX',[['start','左',0],['center','中央',1],['end','右',2]],s.alignX||'center',false,true)+'</div>';
+    if(l.y>1)h+='<div class="row"><label>縦の揃え</label>'+inAlign('st.alignY',[['start','上',0],['center','中央',1],['end','下',2]],s.alignY||'center',true,true)+'</div>';
+    return h+laneDiagram(s);
+  }
+  h+=lanesControl('st.lanes',s.lanes||1,true);
+  if((s.lanes||1)>1){
+    const vertAxis=(s.ang||0)%180===0;
+    h+='<div class="row"><label>レーン揃え</label>'+(vertAxis?inAlign('st.align',[['start','上',0],['center','中央',1],['end','下',2]],s.align||'center',true):inAlign('st.align',[['end','左',0],['center','中央',1],['start','右',2]],s.align||'center',false))+'</div>';
+    h+=laneDiagram(s)+'<p class="note">路線にスナップするレーンを選びます。</p>';
+  }
+  return h;
+}
 function detailStHTML(arr){
   const S=state.s,s=arr[0],allHub=arr.every(x=>x.kind==='hub'),allSt=arr.every(x=>x.kind!=='hub'),one=arr.length===1;
   let h='<section class="sec">';
@@ -237,6 +265,11 @@ function detailStHTML(arr){
   h+='<div class="row"><label>番号の位置</label><div class="numctl">'+inDir('st.numPos',cur,{center:['between','間'],names:{between:'駅と駅名の間'}})
     +'<div class="seg" role="group">'+ex.map(([v,l])=>'<button type="button" data-a="st.numPos" data-v="'+v+'" aria-pressed="'+(String(cur)===String(v))+'" title="'+(v===''?'全体の既定（'+NUMPOS_LABEL[S.numPos||'between']+'）に合わせる':'駅そのものに番号を入れる（囲みなし）')+'">'+l+'</button>').join('')+'</div></div></div>';
   h+='<p class="note" style="margin:0 0 10px">上・左・右・下は駅から見た向きです。中央の「間」は駅と駅名の間です。「駅の中」は駅そのものに番号を入れます（囲みなし）。</p>';
+  if(one&&(allHub||allSt)){   // 1駅のときのレーンはプロパティ本体にある（2026-12-03）
+    if(allSt)h+='<div class="row"><label>線の向き</label>'+inSeg('st.ang',[[0,'横'],[90,'縦'],[135,'／'],[45,'＼']],s.ang,true)+'</div>';
+    else h+='<p class="note keep">レーン数と揃えは、プロパティの「レーン」にあります。</p>';
+    return h+'</section>';
+  }
   if(allHub){
     const l=hubLanes(s);
     h+=hubLanesControl('st.lanesX','レーン数 横',l.x)+hubLanesControl('st.lanesY','レーン数 縦',l.y);
@@ -288,11 +321,18 @@ function segMaxWidth(L,i){
   }
   return lim;
 }
+// 区間の太さ: レンジ（0＝路線と同じ、5・10・20・30・40）。隣の路線に触れる太さより先へは動かせない（2026-12-03）
+const swSteps=()=>[0,...LW_STEPS];   // LW_STEPS はこのファイルの後ろで定義されるので、使うときに作る
 function segWidthSeg(L,i){
   const cur=(L.sw&&L.sw[i])||0,lim=segMaxWidth(L,i);
-  return '<div class="seg" role="group"><button type="button" data-a="seg.sw" data-v="0" aria-pressed="'+(cur===0)+'">路線と同じ</button>'
-    +LW_STEPS.map(v=>'<button type="button" data-a="seg.sw" data-v="'+v+'" aria-pressed="'+(cur===v)+'"'+(v>=lim&&cur!==v?' disabled title="隣の路線に触れるため選べません"':'')+'>'+v+'</button>').join('')+'</div>';
+  let mx=0;swSteps().forEach((v,k)=>{if(v===0||v<lim||v===cur)mx=k;});
+  const idx=Math.max(0,swSteps().indexOf(cur));
+  const lab=v=>v===0?'路線と同じ':String(v);
+  return '<div class="lanectl"><input type="range" class="swrange" min="0" max="'+mx+'" step="1" value="'+Math.min(idx,mx)+'" aria-label="区間の太さ" aria-valuetext="'+lab(cur)+'"'+(mx<swSteps().length-1?' title="これより太いと隣の路線に触れます"':'')+'><output>'+lab(cur)+'</output></div>';
 }
+onPanels('input',e=>{const el=e.target;if(!(el.classList&&el.classList.contains('swrange')))return;
+  const v=swSteps()[+el.value]||0;setField('seg.sw',v);commit('seg.sw');const o=el.nextElementSibling;if(o)o.textContent=v===0?'路線と同じ':String(v);});
+onPanels('change',e=>{const el=e.target;if(el.classList&&el.classList.contains('swrange'))renderInspector();});
 function lineSection(L,embed){
   const S=state.s,n=L.pts.length;
   const segN=Math.max(0,n-1),dashArr=Array.from({length:segN},(_,i)=>(L.dash&&L.dash[i])?'1':'0'),crossArr=Array.from({length:segN},(_,i)=>(L.cross&&L.cross[i])||'none');
@@ -300,6 +340,10 @@ function lineSection(L,embed){
   const seg=(!selWhole&&selSeg&&selSeg.id===L.id&&selSeg.i<n-1)?selSeg.i:-1;
   const vi=(!selWhole&&seg<0&&selVi>=0&&selVi<n)?selVi:-1;
   let h='';
+  if(embed!=='sel'){   // 路線（全体）。選択中の区間・点は lineSelSection で、この下に別に出す
+    h+=lineMainHTML(L,embed,seg>=0||vi>=0,allDash,allCross);
+    return h;
+  }
   if(seg>=0){
     const dashed=!!(L.dash&&L.dash[seg]),cr=(L.cross&&L.cross[seg])||'none';
     h+='<section class="sec"><h2>選択中の区間</h2><p class="note" style="margin:0 0 8px">'+(seg+1)+'番目の点と'+(seg+2)+'番目の点の間の線</p>'
@@ -331,7 +375,12 @@ function lineSection(L,embed){
     }else h+='<p class="note" style="margin:0">端の点には、カーブとラウンドはありません（折れ曲がり角だけ）。</p>';
     h+='</section>';
   }
-  h+='<section class="sec"><h2>路線'+(seg>=0||vi>=0?'（全体）':'')+'</h2>'
+  return h;
+}
+function lineSelSection(L){return lineSection(L,'sel');}
+function lineMainHTML(L,embed,part,allDash,allCross){
+  const S=state.s;let h='';
+  h+='<section class="sec"><h2>路線'+(part?'（全体）':'')+'</h2>'
     +'<div class="row"><label>路線名</label>'+inTxt('line.name',L.name||'',{ph:'（任意）例: A線'})+'</div>'
     +'<div class="row"><label>鉄道会社</label>'+inTxt('line.company',L.company||'',{ph:'（任意）路線一覧の見出し'})+'</div>'
     +'<div class="row"><label>線の種類'+(allDash===''?'<small class="mixed">（混在）</small>':'')+'</label>'+inSeg('lineall.dash',[['0','実線'],['1','点線']],allDash)+'</div>'
@@ -339,9 +388,12 @@ function lineSection(L,embed){
     +'<div class="row stack"><label>全区間の交差'+(allCross===''?'<small class="mixed">（混在）</small>':'')+'</label>'+inSeg('lineall.cross',BRIDGE_OPTS,allCross).replace('class="seg"','class="seg s4"').replace(/（/g,'<wbr>（')+'</div>'
     +(embed?'<div class="btns"><button type="button" class="mini" data-act="selline" data-v="'+L.id+'">この路線を選ぶ（整列・詳細）</button></div>':stAlignRow(L)
     +'<div class="btns"><button type="button" class="mini" data-act="detail">詳細…（駅番号の枠・重なり順）</button></div>')
+    +(part?'<div class="btns"><button type="button" class="mini" data-act="segall">路線全体を選択</button></div>':'')   // 路線の項目のいちばん下（2026-12-03）
     +'</section>';
   return h;
 }
+// この路線の駅: 専用ボタンからダイアログで開く（2026-12-03）
+function sdButton(L){return '<section class="sec"><h2>この路線の駅</h2><div class="btns"><button type="button" class="mini" data-act="sdwin" title="ラベルの位置・文字の向き・折り返し・透過・番号の位置">この路線の駅…</button></div><p class="note">この路線の駅すべてに効きます。駅ごとに変えた項目は、その駅の値が優先です。</p></section>';}
 // §13.3 駅整列（左寄せ・中央寄せ・右寄せ）: 先にプレビューを出し、「適用」で確定・「キャンセル」で取りやめ
 let alignPrev=null;   // {lineId,align,moves:[{id,x,y}]}
 function stAlignRow(L){
@@ -524,6 +576,7 @@ function renderDetail(){
   if(detail.kind==='mode'){title='描画モードの詳細設定';body=detailModeHTML();}
   else if(detail.kind==='color'){title='色'+(COLOR_LABEL[detail.path]?'（'+COLOR_LABEL[detail.path]+'）':'');body=detailColorHTML(detail.path);}
   else if(detail.kind==='reset'){title='デフォルトに戻す';body=detailResetHTML();}
+  else if(detail.kind==='sd'){const o=singleSel();if(!o||o.k!=='line'){closeDetail();return;}title='この路線の駅（'+lineLabel(o.obj)+'）';body=sdSection(o.obj);}
   else{const r=detailObjHTML();title=r.title;body=r.body;}
   $('#detailTitle').textContent=title;
   const st=detailBody.scrollTop;detailBody.innerHTML=body;detailBody.scrollTop=st;
@@ -734,7 +787,7 @@ function renderInspector(){
       +(one?'<div class="btns"><button type="button" class="mini" data-act="detail">詳細…</button></div>':'')+'</section>';
   }else{
     const o=items[0];
-    h=o.k==='line'?lineSection(o.obj)+modeBoxHTML()+sdSection(o.obj):o.k==='st'?stTabs(o.obj):o.k==='img'?imgSection(o.obj):o.k==='dt'?dtSection(o.obj):textSection(o.obj);
+    h=o.k==='link'?linkSectionTmp(o.obj):o.k==='line'?lineSection(o.obj)+modeBoxHTML()+lineSelSection(o.obj)+sdButton(o.obj):o.k==='st'?stTabs(o.obj):o.k==='img'?imgSection(o.obj):o.k==='dt'?dtSection(o.obj):textSection(o.obj);
     if(isLockedO(o))h='<p class="note lockedmsg">🔒 ロック中です。キャンバスでは選べず、動かせません（右クリック・レイヤーから解除）。</p>'+h;
   }
   h+=commonBlock(items);
@@ -753,7 +806,6 @@ function commonBlock(items){
   if(items.length===1&&items[0].k==='line'){
     const L=items[0].obj,n=L.pts.length,seg=(!selWhole&&selSeg&&selSeg.id===L.id&&selSeg.i<n-1),vi=(!selWhole&&!seg&&selVi>=0&&selVi<n);
     if(vi)b+='<button type="button" class="mini danger" data-act="ptdel">この点を削除</button>';
-    if(seg||vi)b+='<button type="button" class="mini" data-act="segall">路線全体を選択</button>';
   }
   if(isPhoneUI()){   // PCでは操作ボタンを出さない（右クリック・ツールバー・メニューから）
     if(items.length)b+='<button type="button" class="mini" data-act="copy">コピー</button><button type="button" class="mini" data-act="dup">複製</button><button type="button" class="mini danger" data-act="del">削除</button>';
@@ -989,6 +1041,7 @@ onPanels('click',e=>{
     else if(a==='detail')openDetail('obj');
     else if(a==='modedlg')openDetail('mode');
     else if(a==='resetdlg')openDetail('reset');
+    else if(a==='sdwin')openDetail('sd');
     else if(a==='ptab'){propTab=b.dataset.v==='line'?'line':'own';renderInspector();}
     else if(a==='ptline'){propLineId=+b.dataset.v;renderInspector();}
     else if(a==='selline'){const L=getL(+b.dataset.v);if(L){sel=new Set(['line:'+L.id]);selSeg=null;selVi=-1;selWhole=true;onSelChange();requestRender();}}

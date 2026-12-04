@@ -3,6 +3,7 @@
 function snapshot(){return JSON.stringify(state);}
 function commit(key){
   ssStamp++;altCands=null;
+  pruneLinksOf(state);   // 消した駅につながっていた乗換を外す
   if(state.cx&&state.cx.length){const n=pruneCx(state);if(n)toast('交差の上下の設定を'+n+'件外しました（線の形が変わって、その交差がなくなったため）');}
   const js=snapshot(),now=Date.now();
   if(key&&key===lastKey&&now-lastT<800&&hist.i===hist.s.length-1&&hist.i>0){hist.s[hist.i]=js;}
@@ -130,7 +131,7 @@ function drawSel(P){
       const pad=3/k,b=q.bb;ctx.save();ctx.globalAlpha=0.55;ctx.setLineDash([2/k,3/k]);
       ctx.strokeRect(b[0]-pad,b[1]-pad,b[2]-b[0]+2*pad,b[3]-b[1]+2*pad);ctx.restore();
     }else if(q.t==='poly'){
-      const sub=sel.size===1&&!selWhole&&((selSeg&&selSeg.id===q.o.id)||selVi>=0);
+      const sub=q.o.k==='line'&&sel.size===1&&!selWhole&&((selSeg&&selSeg.id===q.o.id)||selVi>=0);
       ctx.save();ctx.globalAlpha=sub?0.1:0.28;ctx.lineWidth=q.w+8/k;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=css.guide;
       ctx.beginPath();pathTo(ctx,polyCmds(q.pts,q.r,q.hops,q.gaps,q.vc));
       ctx.stroke();ctx.restore();
@@ -213,7 +214,7 @@ function render(){
   drawSel(P);
   drawCxMarks();
   drawCxSel();
-  drawAlts();drawAlignPrev();drawDts();
+  drawAlts();drawAlignPrev();drawDts();drawLinkPending();
   if(ovGuides.length){
     ctx.save();ctx.strokeStyle=css.guide;ctx.globalAlpha=0.55;ctx.lineWidth=1.5/view.k;ctx.setLineDash([6/view.k,5/view.k]);
     for(const g of ovGuides){ctx.beginPath();ctx.moveTo(g[0],g[1]);ctx.lineTo(g[2],g[3]);ctx.stroke();}

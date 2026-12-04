@@ -30,6 +30,7 @@ document.addEventListener('keydown',e=>{
   }
   if(key==='Enter'){if(drawing){e.preventDefault();finishLine();}return;}
   if(key==='Escape'){
+    if(linkA!=null){linkA=null;linkHover=null;updateHint();requestRender();return;}
     if(detail){closeDetail();return;}
     if(qeOpen){closeQE();return;}
     if(altCands){clearAlts();return;}
@@ -47,7 +48,7 @@ document.addEventListener('keydown',e=>{
     nudge(key==='ArrowLeft'?-st:key==='ArrowRight'?st:0,key==='ArrowUp'?-st:key==='ArrowDown'?st:0);
     return;
   }
-  const map={v:'select',m:'marquee',e:'erase',l:'line',r:'curve',b:'branch',d:'dt',s:'station',h:'hub',t:'text'};
+  const map={v:'select',m:'marquee',e:'erase',l:'line',r:'curve',b:'branch',d:'dt',s:'station',h:'hub',j:'link',t:'text'};
   if(map[lk]){setTool(map[lk]);return;}
   const {W,H}=sizeOf();
   if(key==='+'||key==='='){zoomAt(W/2,H/2,1.25);return;}

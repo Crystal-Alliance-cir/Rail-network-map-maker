@@ -153,7 +153,7 @@ function lsGet(k){try{return localStorage.getItem(k);}catch(_){return null;}}
 let lsWarned=false;
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(_){if(!lsWarned){lsWarned=true;try{toast('表示の設定をこのブラウザに保存できませんでした（保存先がいっぱいか、使えない設定です）');}catch(__){}}}}
 
-function fresh(){return {v:DATA_VERSION,app:APP_VERSION,name:'',s:Object.assign({},FORMAT,{design:'',tb:null}),lines:[],stations:[],texts:[],table:[],cx:[],images:[],dts:[],seq:1};}
+function fresh(){return {v:DATA_VERSION,app:APP_VERSION,name:'',s:Object.assign({},FORMAT,{design:'',tb:null}),lines:[],stations:[],texts:[],table:[],cx:[],images:[],dts:[],links:[],seq:1};}
 // 追加の項目（JSONに無ければ既定）。2026-11-25 にデータ形式を v4 に上げた（古い形式は開くときに変換する）
 function extLine(lo,L){
   lo.company=L.company==null?'':String(L.company).slice(0,40);
@@ -275,6 +275,10 @@ function normalize(o){
     const mw=parseFloat(d.mw),mh=parseFloat(d.mh);if(mw>0)q.mw=mw;if(mh>0)q.mh=mh;
     st.dts.push(q);
   }
+  for(const k of (Array.isArray(o.links)?o.links:[])){   // 乗換（駅と駅をつなぐ線）。2026-12-04
+    if(!k)continue;const a=+k.a,b=+k.b;if(!Number.isFinite(a)||!Number.isFinite(b)||a===b)continue;
+    st.links.push({id:k.id,a,b,style:LINK_STYLES.includes(k.style)?k.style:'bar'});
+  }
   for(const m of (Array.isArray(o.images)?o.images:[])){
     if(!m||typeof m.src!=='string'||!/^data:image\//.test(m.src))continue;
     const w=parseFloat(m.w),h=parseFloat(m.h);if(!(w>0&&h>0))continue;
@@ -302,7 +306,8 @@ function normalize(o){
       }
     }
   }
-  st.seq=Math.max(fixIds([st.lines,st.stations,st.texts,st.table,st.images,st.dts]),numOr(o.seq,1));
+  st.seq=Math.max(fixIds([st.lines,st.stations,st.texts,st.table,st.images,st.dts,st.links]),numOr(o.seq,1));
+  pruneLinksOf(st);
   { const ids=new Set(st.lines.map(l=>l.id)); for(const L of st.lines)if(L.parent!=null&&(!ids.has(L.parent)||L.parent===L.id))L.parent=null; }
   // 交差ごとの上下の設定（st.cx）: 路線が実在する2本の組で、上にする側がその2本のどちらかのものだけ読む
   st.cx=[];
@@ -358,5 +363,14 @@ const getS=id=>state.stations.find(o=>o.id===id);
 const getT=id=>state.texts.find(o=>o.id===id);
 const getImg=id=>(state.images||[]).find(o=>o.id===id);
 const getDt=id=>(state.dts||[]).find(o=>o.id===id);
+const getLink=id=>(state.links||[]).find(o=>o.id===id);
+// 乗換: 見た目は 太い棒（bar）／細い二重線（double）／点線（dash）。直線だけ。つないだ駅を動かすと追従し、駅を消すと一緒に消える
+const LINK_STYLES=['bar','double','dash'];
+function pruneLinksOf(st){
+  if(!st.links)st.links=[];if(!st.links.length)return 0;
+  const ids=new Set(st.stations.map(s=>s.id)),seen=new Set(),n0=st.links.length;
+  st.links=st.links.filter(k=>{if(!ids.has(k.a)||!ids.has(k.b)||k.a===k.b)return false;const key=Math.min(k.a,k.b)+'-'+Math.max(k.a,k.b);if(seen.has(key))return false;seen.add(key);return true;});
+  return n0-st.links.length;
+}
 // レーンのスナップ先: 駅と複線化オブジェクト（複線化は駅のデータとは別に持つ）
 let snapSelf=null;   // 動かしている複線化そのものには吸着しない
