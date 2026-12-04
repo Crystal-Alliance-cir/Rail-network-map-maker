@@ -2,7 +2,7 @@
    ダウンロードは最初に全部まとめて始め（同時に取りに行く）、実行の順番は下の FILES の順を守る。
    読み込みに fetch を使うので、サーバー経由（GitHub Pages など）で開くこと。ファイルをダブルクリックして開くと動かない */
 (function(){
-  const FILES=['lib/qrcode.min.js','lib/jsqr.min.js','core.js','render.js','snap.js','view.js','edit.js','inspector.js','files.js','commands.js','panels.js'];
+  const FILES=['core.js','render.js','snap.js','view.js','edit.js','inspector.js','files.js','commands.js','panels.js'];
   const fail=e=>{const p=document.createElement('p');p.style.cssText='position:fixed;inset:auto 12px 12px;z-index:99999;margin:0;padding:12px 14px;background:#b3261e;color:#fff;border-radius:8px;font:14px/1.5 sans-serif';
     p.textContent='読み込みに失敗しました（'+e.message+'）。index.html はサーバー経由（GitHub Pages など）で開いてください。';document.body.appendChild(p);};
   // 先にダウンロードだけ始めておく（dialogs.html を待たずに、スクリプトも同時に取りに行く）

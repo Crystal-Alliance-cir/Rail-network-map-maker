@@ -163,6 +163,13 @@ async function zRun(kind,u8){
   const w=st.writable.getWriter();w.write(u8);w.close();
   return new Uint8Array(await new Response(st.readable).arrayBuffer());
 }
+// QRコード用のライブラリは、QR機能を使うときだけ読み込む（起動を軽くするため）
+const qrLibs={};
+function qrLib(file){
+  if(!qrLibs[file])qrLibs[file]=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='Script/lib/'+file;s.onload=ok;s.onerror=()=>{delete qrLibs[file];ng(new Error('Script/lib/'+file));};document.head.appendChild(s);});
+  return qrLibs[file];
+}
+const qrLibFail=()=>'QRコードの部品を読み込めませんでした。通信状態を確認して、もう一度お試しください。';
 async function qrBuild(sizeChars){
   const raw=new TextEncoder().encode(JSON.stringify(state));
   let flag=0,body=raw;
@@ -188,6 +195,7 @@ const qrTx={chunks:[],i:0,timer:0,play:true,build:null};
 async function qrStartSend(){
   clearTimeout(qrTx.timer);
   $('#qrStat').textContent='準備中…';
+  try{await qrLib('qrcode.min.js');}catch(_){$('#qrStat').textContent=qrLibFail();return;}
   const b=await qrBuild(qrSegVal('qrSize'));
   qrTx.build=b;qrTx.chunks=b.chunks;qrTx.i=0;qrTx.play=true;
   $('#qrPlay').textContent='⏸ 停止';
@@ -246,6 +254,7 @@ async function qrFinish(){
 const qrCam={stream:null,on:false,timer:0};
 async function qrCamStart(){
   if(qrCam.on){qrCamStop();return;}
+  try{await qrLib('jsqr.min.js');}catch(_){qrMsg(qrLibFail());return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){qrMsg('このページではカメラを使えません。「写真を撮って読み取る」か「画像を選んで読み取る」をお使いください。');return;}
   try{
     qrCam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
@@ -292,6 +301,7 @@ async function qrDecodeFile(f){
   return null;
 }
 async function qrReadFiles(files){
+  try{await qrLib('jsqr.min.js');}catch(_){qrMsg(qrLibFail());return;}
   let ok=0,ng=0;
   for(const f of files){const t=await qrDecodeFile(f);if(t){qrFeed(t);ok++;}else ng++;}
   if(!qrRx.done)qrMsg((qrRx.parts.size?qrRx.parts.size+' / '+qrRx.n+' 枚を受け取りました。':'')+ok+'枚から読み取りました'+(ng?'（'+ng+'枚は読み取れませんでした）':''));
