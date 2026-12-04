@@ -24,12 +24,12 @@ const isProjectLike=o=>!!o&&typeof o==='object'&&(Array.isArray(o.lines)||Array.
 async function startFromFolder(){
   let o=null;
   if(location.protocol!=='file:'){
-    const m=await loadManifest(),cands=[];
-    if(m&&m.start)cands.push(m.start);
-    cands.push('start.json','rosenzu-project.json');
-    for(const f of cands){
-      try{const t=JSON.parse(await fetchText(jsonUrl(f),4500));if(isProjectLike(t)){o=t;break;}}catch(_){}
-    }
+    // 候補は同時に取りに行き（1つずつ待たない）、見つかったものを優先順（index.json の start → start.json → rosenzu-project.json）で使う
+    const get=f=>fetchText(jsonUrl(f),4500).then(t=>{const j=JSON.parse(t);return isProjectLike(j)?j:null;}).catch(()=>null);
+    const fixed=['start.json','rosenzu-project.json'].map(get);
+    const m=await loadManifest();
+    if(m&&m.start)o=await get(m.start);
+    for(const p of fixed){if(o)break;o=await p;}
   }
   if(state.lines.length||state.stations.length||state.texts.length||hist.i>0)return; // 読み込み中に、もう描き始めていたら置き換えない
   state=o?normalize(o):demoState();
