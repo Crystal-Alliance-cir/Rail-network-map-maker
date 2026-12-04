@@ -548,6 +548,26 @@ function lineNameSpots(st,P){
   }
   return out;
 }
+// 乗換の文字: 路線名と同じく、線と平行に線のわき（上、または左）へ置く。乗換の線の真ん中に1つ。大きさは路線名の標準（18px×盤の倍率）
+function linkTextSpots(st){
+  const S=st.s,out=[];
+  if(!st.links||!st.links.length)return out;
+  const sm=new Map(st.stations.map(s=>[s.id,s]));
+  for(const k of st.links){
+    const text=(k.text||'').trim();if(!text)continue;
+    const a=sm.get(k.a),b=sm.get(k.b);if(!a||!b)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1e-6)continue;
+    const ux=dx/len,uy=dy/len,ga=geom(a,SS(a,S)),gb=geom(b,SS(b,S));
+    const W=Math.max(4,Math.min(ga.w,ga.h,gb.w,gb.h)*0.6),size=lineNameSize(null,S),tw=measure(text,size);
+    const off=W/2+4*(S.scale||1)+size*0.5;
+    let nx=uy,ny=-ux;if(ny>1e-6||(Math.abs(ny)<=1e-6&&nx>0)){nx=-nx;ny=-ny;}
+    let ang=Math.atan2(uy,ux)*180/Math.PI;if(ang>90||ang<=-90)ang+=180;
+    const cx=(a.x+b.x)/2+nx*off,cy=(a.y+b.y)/2+ny*off;
+    const hw=Math.abs(ux)*tw/2+Math.abs(uy)*size/2,hh=Math.abs(uy)*tw/2+Math.abs(ux)*size/2;
+    out.push({x:cx,y:cy,ang,text,size,bb:[cx-hw,cy-hh,cx+hw,cy+hh]});
+  }
+  return out;
+}
 // 白い背景で読める色にする（薄い路線色は少し暗くする）
 function readableOnWhite(hex){   // 白地で読めるよう、薄い色はその色のまま暗くする（パレットには置き換えない）
   const m=typeof hex==='string'&&/^#([0-9a-fA-F]{6})/.exec(hex);
@@ -882,6 +902,9 @@ function build(st){
   for(const t of st.texts){
     const size=t.size||S.labelSize,w=measure(t.text||'',size);
     P.push({t:'tx',x:t.x,y:t.y,s:t.text||'',size,c:t.color||S.labelColor,anchor:'middle',sx:1,rot:0,o:{k:'text',id:t.id},bb:[t.x-w/2,t.y-size/2,t.x+w/2,t.y+size/2]});
+  }
+  for(const e of linkTextSpots(st)){   // 乗換の文字（線のわき・平行）。路線名より先に置き、路線名はこれを避ける
+    P.push({t:'tx',x:e.x,y:e.y,s:e.text,size:e.size,c:S.stInk,anchor:'middle',sx:1,rot:e.ang,o:null,linkText:true,bb:e.bb});
   }
   for(const e of lineNameSpots(st,P)){   // 路線名（線のわき・平行）。ほかの要素を避けるため、最後に置く
     P.push({t:'tx',x:e.x,y:e.y,s:e.text,size:e.size,c:readableOnWhite(e.color),anchor:'middle',sx:1,rot:e.ang,o:null,lineName:true,bb:e.bb});

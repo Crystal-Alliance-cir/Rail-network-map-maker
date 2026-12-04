@@ -277,7 +277,7 @@ function normalize(o){
   }
   for(const k of (Array.isArray(o.links)?o.links:[])){   // 乗換（駅と駅をつなぐ線）。2026-12-04
     if(!k)continue;const a=+k.a,b=+k.b;if(!Number.isFinite(a)||!Number.isFinite(b)||a===b)continue;
-    st.links.push({id:k.id,a,b,style:LINK_STYLES.includes(k.style)?k.style:'bar'});
+    const q={id:k.id,a,b,style:LINK_STYLES.includes(k.style)?k.style:'bar'};if(typeof k.text==='string'&&k.text.trim())q.text=k.text.slice(0,60);st.links.push(q);   // text: 線の横に出す文字（乗り換え方法など）
   }
   for(const m of (Array.isArray(o.images)?o.images:[])){
     if(!m||typeof m.src!=='string'||!/^data:image\//.test(m.src))continue;
