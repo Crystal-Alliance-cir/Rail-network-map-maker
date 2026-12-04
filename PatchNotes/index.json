@@ -1,5 +1,6 @@
 {
   "notes": [
+    { "file": "4-5-2-Speed-up-page-loading.md", "title": "Ver 4.5.2 ページの読み込みを速くする" },
     { "file": "4-5-1-Match-diagonal-direction-buttons-to-the-station-shape.md", "title": "Ver 4.5.1 斜めの向きボタンの表記を駅の形に合わせる" },
     { "file": "4-5-0-Show-station-direction-as-a-diagram.md", "title": "Ver 4.5.0 駅の向きを図で表示" },
     { "file": "4-4-0-Align-stations-across-lines.md", "title": "Ver 4.4.0 別の路線の駅とそろう吸着" },

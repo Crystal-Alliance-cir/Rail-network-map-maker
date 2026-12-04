@@ -24,12 +24,12 @@ const isProjectLike=o=>!!o&&typeof o==='object'&&(Array.isArray(o.lines)||Array.
 async function startFromFolder(){
   let o=null;
   if(location.protocol!=='file:'){
-    const m=await loadManifest(),cands=[];
-    if(m&&m.start)cands.push(m.start);
-    cands.push('start.json','rosenzu-project.json');
-    for(const f of cands){
-      try{const t=JSON.parse(await fetchText(jsonUrl(f),4500));if(isProjectLike(t)){o=t;break;}}catch(_){}
-    }
+    // 候補は同時に取りに行き（1つずつ待たない）、見つかったものを優先順（index.json の start → start.json → rosenzu-project.json）で使う
+    const get=f=>fetchText(jsonUrl(f),4500).then(t=>{const j=JSON.parse(t);return isProjectLike(j)?j:null;}).catch(()=>null);
+    const fixed=['start.json','rosenzu-project.json'].map(get);
+    const m=await loadManifest();
+    if(m&&m.start)o=await get(m.start);
+    for(const p of fixed){if(o)break;o=await p;}
   }
   if(state.lines.length||state.stations.length||state.texts.length||hist.i>0)return; // 読み込み中に、もう描き始めていたら置き換えない
   state=o?normalize(o):demoState();
@@ -985,7 +985,10 @@ $('#ordClose').addEventListener('click',()=>hideDlg($('#dlgOrder')));
   if(!prefs.tutSeen&&!window.__RZ_TEST)setTimeout(openTutorial,400);   // §26 初回起動時に表示
   resize();fit();
   setTool('select');renderInspector();updateUndo();requestRender();
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mcache.clear();calcCap();requestRender();}).catch(()=>{});
+  const fontsReady=()=>{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mcache.clear();calcCap();requestRender();}).catch(()=>{});};
+  fontsReady();
+  // フォントのCSSは後から届く（index.html）。届いたら、文字の読み込み確認をやり直して描き直す
+  if(!window.__RZ_FONTCSS)window.addEventListener('rz-fontcss',()=>{fontChars.clear();textSig='';fontsReady();requestRender();},{once:true});
   if(window.__RZ_TEST)window.__rz={get tool(){return tool;},get state(){return state;},get sel(){return sel;},get view(){return view;},render,build,bounds,exportCanvas,toSVG,snapStation,setTool,hitTest,fit,commit,undo,redo,measure,get capC(){return capC;},effectivePos,lineTags,lineNameSpots,numberBadges,stationLineColor,stationLanePoints,geom,snapLinePoint,changeLanes,changeHubLanes,anchorOffset,computeCrossings,stationLines,numEntries,numMode,latticeT,polyInfo,polyProject,polyAt,laneGuides,laneSnapPoint,hubLanes,applyScale,generateFromTable,startGenerate,tableDupNames,hitAll,onSelChange,revealSel,get selCx(){return selCx;},crossingAt,listCrossings,segCrossings,pruneCx,get altCands(){return altCands;},exportBounds,exportSVGText,ensureFonts,get clipboard(){return clipboard;},get prefs(){return prefs;},listSampleFiles,get qrTx(){return qrTx;},get curFile(){return curFile;},placeAbove,reorderLine,lineOrder,avoidOverlap,lineGap,lineW,curVals,modeStd,MODES,MODE_KEYS,SS,get hist(){return hist;},normalize,startFromFolder,loadManifest,normManifest,openSamples,demoState,loadJSON,runCmd,qrBuild,qrDraw,qrFeed,qrRx,b45enc,b45dec,crc32,openQR,labelBBox,get prefs(){return prefs;},openBoard,newBlank,setGuides,get guides(){return guides;},setField,renderInspector,isDirty,renameCompany};
   if(needStart)startFromFolder();
 })();
