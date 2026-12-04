@@ -263,7 +263,7 @@ function stLanesHTML(arr){
   }
   return h;
 }
-// 駅の今の向きを小さな図で見せる（「線の向き」ボタンの上）。図は表示だけで、向きはボタンで変える（2026-12-04）
+// 駅の今の向きを小さな図で見せる（「線の向き」ボタンの上）。路線の線は横で固定し、駅の形だけを向きに合わせて回す。図は表示だけで、向きはボタンで変える（2026-12-04）
 function stAngFig(s){
   const S=state.s,g=geom(s,S),gap=SS(s,S).laneGap,W=150,H=110,cx=W/2,cy=H/2;
   const k=Math.min(1.2,64/Math.max(g.h,1)),pw=g.w*k,ph=g.h*k,lw=Math.max(3,(S.lineWidth||10)*k),reach=52;
@@ -271,8 +271,8 @@ function stAngFig(s){
   try{const inf=stationLaneInfo(s)[0];lanes=inf?inf.lanes.map(l=>({line:l.line,sy:inf.sy,m:l.m,n:inf.sy.count})):[];}catch(e){lanes=[];}
   let gl='';
   lanes.forEach(l=>{
-    const off=(l.m-(l.n-1)/2)*gap*k,ox=cx+l.sy.nx*off,oy=cy+l.sy.ny*off,occ=!!l.line,col=occ?(l.line.color||S.lineColor):'#9aa3a8';
-    gl+='<line x1="'+(ox-l.sy.dx*reach)+'" y1="'+(oy-l.sy.dy*reach)+'" x2="'+(ox+l.sy.dx*reach)+'" y2="'+(oy+l.sy.dy*reach)+'" stroke="'+esc(col)+'" stroke-width="'+(occ?lw:2.5)+'" stroke-linecap="round"'+(occ?'':' stroke-dasharray="4 4"')+'/>';
+    const off=(l.m-(l.n-1)/2)*gap*k,oy=cy+off,occ=!!l.line,col=occ?(l.line.color||S.lineColor):'#9aa3a8';   // 路線は向きを固定（横）。回るのは駅だけ
+    gl+='<line x1="'+(cx-reach-10)+'" y1="'+oy+'" x2="'+(cx+reach+10)+'" y2="'+oy+'" stroke="'+esc(col)+'" stroke-width="'+(occ?lw:2.5)+'" stroke-linecap="round"'+(occ?'':' stroke-dasharray="4 4"')+'/>';
   });
   const pill='<rect x="'+(cx-pw/2)+'" y="'+(cy-ph/2)+'" width="'+pw+'" height="'+ph+'" rx="'+Math.min(pw,ph)/2+'" fill="'+esc(S.stFill||'#ffffff')+'" stroke="'+esc(S.stInk||'#333333')+'" stroke-width="'+Math.max(1.5,(S.stStroke||3)*k)+'" transform="rotate('+(g.rot||0)+' '+cx+' '+cy+')"/>';
   const name={0:'横',90:'縦',135:'／',45:'＼'}[((s.ang||0)%180+180)%180]||((s.ang||0)+'°');
