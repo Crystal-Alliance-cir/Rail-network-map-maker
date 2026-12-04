@@ -985,7 +985,10 @@ $('#ordClose').addEventListener('click',()=>hideDlg($('#dlgOrder')));
   if(!prefs.tutSeen&&!window.__RZ_TEST)setTimeout(openTutorial,400);   // §26 初回起動時に表示
   resize();fit();
   setTool('select');renderInspector();updateUndo();requestRender();
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mcache.clear();calcCap();requestRender();}).catch(()=>{});
+  const fontsReady=()=>{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mcache.clear();calcCap();requestRender();}).catch(()=>{});};
+  fontsReady();
+  // フォントのCSSは後から届く（index.html）。届いたら、文字の読み込み確認をやり直して描き直す
+  if(!window.__RZ_FONTCSS)window.addEventListener('rz-fontcss',()=>{fontChars.clear();textSig='';fontsReady();requestRender();},{once:true});
   if(window.__RZ_TEST)window.__rz={get tool(){return tool;},get state(){return state;},get sel(){return sel;},get view(){return view;},render,build,bounds,exportCanvas,toSVG,snapStation,setTool,hitTest,fit,commit,undo,redo,measure,get capC(){return capC;},effectivePos,lineTags,lineNameSpots,numberBadges,stationLineColor,stationLanePoints,geom,snapLinePoint,changeLanes,changeHubLanes,anchorOffset,computeCrossings,stationLines,numEntries,numMode,latticeT,polyInfo,polyProject,polyAt,laneGuides,laneSnapPoint,hubLanes,applyScale,generateFromTable,startGenerate,tableDupNames,hitAll,onSelChange,revealSel,get selCx(){return selCx;},crossingAt,listCrossings,segCrossings,pruneCx,get altCands(){return altCands;},exportBounds,exportSVGText,ensureFonts,get clipboard(){return clipboard;},get prefs(){return prefs;},listSampleFiles,get qrTx(){return qrTx;},get curFile(){return curFile;},placeAbove,reorderLine,lineOrder,avoidOverlap,lineGap,lineW,curVals,modeStd,MODES,MODE_KEYS,SS,get hist(){return hist;},normalize,startFromFolder,loadManifest,normManifest,openSamples,demoState,loadJSON,runCmd,qrBuild,qrDraw,qrFeed,qrRx,b45enc,b45dec,crc32,openQR,labelBBox,get prefs(){return prefs;},openBoard,newBlank,setGuides,get guides(){return guides;},setField,renderInspector,isDirty,renameCompany};
   if(needStart)startFromFolder();
 })();

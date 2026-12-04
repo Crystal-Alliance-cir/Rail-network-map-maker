@@ -6,7 +6,9 @@
 <title>路線図メーカー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sawarabi+Gothic&family=Sen:wght@400..800&display=swap">
+<!-- フォントは画面の表示を止めずに読み込む（読み込み後に描き直す。panels.js の rz-fontcss） -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sawarabi+Gothic&family=Sen:wght@400..800&display=swap" media="print" onload="this.media='all';window.__RZ_FONTCSS=true;window.dispatchEvent(new Event('rz-fontcss'))">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sawarabi+Gothic&family=Sen:wght@400..800&display=swap"></noscript>
 <link rel="stylesheet" href="CSS/style.css">
 </head>
 <body>
