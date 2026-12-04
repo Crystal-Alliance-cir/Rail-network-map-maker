@@ -392,6 +392,14 @@ function setLineCompany(L,c){L.company=c||'';if(c&&!coList().includes(c))state.s
   $('#lyrAddClose').addEventListener('click',()=>hideDlg($('#dlgLyrAdd')));
   $('#dlgLyrAdd').addEventListener('click',e=>{const b=e.target.closest('[data-lyradd]');if(!b)return;hideDlg($('#dlgLyrAdd'));if(b.dataset.lyradd==='image')$('#imgPick').click();});
   $('#lyrBtn').addEventListener('click',toggleLayers);
+  /* スマートフォン：作成ツールの列が横にはみ出しているとき、続きがある側に「›」「‹」を出す */
+  (()=>{
+    const pal=document.getElementById('palette');if(!pal)return;
+    const upd=()=>{const max=pal.scrollWidth-pal.clientWidth;pal.classList.toggle('more-l',max>1&&pal.scrollLeft>1);pal.classList.toggle('more-r',max>1&&pal.scrollLeft<max-1);};
+    pal.addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);
+    if(window.ResizeObserver)new ResizeObserver(upd).observe(pal);
+    upd();
+  })();
   // 名前のダブルクリック: 1回目のクリックで一覧が描き直されてもよいように、同じ行の名前を0.45秒以内に2回押したら編集にする
   let lyrTap=null;
   body.addEventListener('click',e=>{
