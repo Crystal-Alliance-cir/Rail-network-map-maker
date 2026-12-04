@@ -344,14 +344,16 @@ function latticeT(st,L,info,tc,S){
   }
   return null;
 }
-// 並行する別の路線にある駅と、線に沿う方向の位置をそろえる（横並び・縦並び）。等間隔より優先。
-// 相手は同じ向きの駅（とハブ駅）で、線と直交する方向に PAR_RANGE 以内のものだけ。動かすのは置いている駅だけで、線の上からは外さない
+// 別の路線にある近くの駅に合わせる吸着（等間隔より優先。働いているあいだは等間隔・隣の駅からの固定間隔を一時的に外す）
+//  ・並行する線（同じ向き）の駅: 線に沿う方向の中心をそろえる（横並び・縦並び）
+//  ・交差する線・並行する線の駅: 駅の端と端をそろえる（同じ側の端どうし／反対側の端が接する）
+// 相手は線と直交する方向に PAR_RANGE 以内の駅だけ。動かすのは置いている駅だけで、線の上からは外さない
 const PAR_RANGE=200;
 function parallelT(st,L,info,tc,S){
   const c0=polyAt(L,info,tc);
   if(!c0)return null;
   const ux=c0.ux,uy=c0.uy,nx=-uy,ny=ux,ang=angOfDir(ux,uy),R=Math.max(14,18/view.k);
-  const tmp=st.kind==='hub'?st:Object.assign({},st,{ang}),half=supportAlong(tmp,S,ux,uy),gap=lineGap(L,S);
+  const tmp=st.kind==='hub'?st:Object.assign({},st,{ang}),half=supportAlong(tmp,S,ux,uy);
   const mates=[];
   for(const o of state.stations){
     if(o.id===st.id||!stationLines(o,state).includes(L))continue;
@@ -360,15 +362,21 @@ function parallelT(st,L,info,tc,S){
   }
   let best=null;
   for(const o of state.stations){
-    if(o.id===st.id||!sameTrack(o,ang)||stationLines(o,state).includes(L))continue;
+    if(o.id===st.id||stationLines(o,state).includes(L))continue;
     const rx=o.x-c0.x,ry=o.y-c0.y,perp=rx*nx+ry*ny,along=rx*ux+ry*uy;
-    if(Math.abs(perp)<1||Math.abs(perp)>PAR_RANGE||Math.abs(along)>R)continue;
-    const t=tc+along;
-    if(t<-0.5||t>info.total+0.5)continue;
-    const d=polyAt(L,info,t);
-    if(!d||Math.abs(d.ux-ux)>1e-3||Math.abs(d.uy-uy)>1e-3)continue;   // 線が曲がった先には合わせない
-    if(!mates.every(m=>Math.abs(t-m.t)>=m.half+gap+half-0.5))continue;   // 同じ線の駅と近すぎる位置は飛ばす
-    if(!best||Math.abs(along)<best.d)best={t:clamp(t,0,info.total),d:Math.abs(along)};
+    if(Math.abs(perp)<1||Math.abs(perp)>PAR_RANGE)continue;
+    const ho=supportAlong(o,S,ux,uy),offs=[ho-half,half-ho,ho+half,-(ho+half)];
+    if(sameTrack(o,ang))offs.push(0);
+    for(const off of offs){
+      const da=along+off;   // 置く駅の中心を動かす量（線に沿う方向）
+      if(Math.abs(da)>R)continue;
+      const t=tc+da;
+      if(t<-0.5||t>info.total+0.5)continue;
+      const d=polyAt(L,info,t);
+      if(!d||Math.abs(d.ux-ux)>1e-3||Math.abs(d.uy-uy)>1e-3)continue;   // 線が曲がった先には合わせない
+      if(!mates.every(m=>Math.abs(t-m.t)>=m.half+half-0.5))continue;   // 同じ線の駅と重なる位置は飛ばす（等間隔はここでは見ない）
+      if(!best||Math.abs(da)<best.d)best={t:clamp(t,0,info.total),d:Math.abs(da)};
+    }
   }
   return best?best.t:null;
 }
