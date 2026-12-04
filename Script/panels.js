@@ -742,15 +742,103 @@ function renderQE(h){
   if(qeMode!=='peek')helpify(body);
   body.scrollTop=st;
 }
-function placeQE(x,y){
-  if(isPhoneUI()){qeEl.style.left='';qeEl.style.top='';return;}   // スマートフォンはCSSで画面中央
-  const st=$('#stage').getBoundingClientRect(),w=qeEl.offsetWidth,h=qeEl.offsetHeight,gap=18;
-  let left=x+gap,top=y+gap;
-  if(left+w>st.right-8)left=x-gap-w;                       // 右に入らなければ左へ
-  if(left<st.left+8)left=Math.max(st.left+8,Math.min(st.right-w-8,x-w/2));
-  if(top+h>st.bottom-70)top=Math.max(st.top+8,st.bottom-70-h);   // 下の浮いたツールバーに重ねない
-  qeEl.style.left=Math.round(left)+'px';qeEl.style.top=Math.round(top)+'px';
+/* ---- 浮いている窓（簡易編集・詳細）の置き場所：なるべく駅や路線に被らないところ（努力目標。どこも被るときは、いちばん被りの少ないところ） ---- */
+// 画面上の障害物（駅・駅名・文字・路線の区間）。w は重み（選んでいるものは特に避ける）
+function popObstacles(){
+  const r=cv.getBoundingClientRect(),k=view.k,ox=r.left+view.x,oy=r.top+view.y,O=[];
+  const keyOf=o=>o?o.k+':'+o.id:null;
+  for(const p of build()){
+    if(p.t==='img'||p.legend||p.pier||!p.bb)continue;
+    const wt=(p.o&&sel.has(keyOf(p.o)))?5:1;
+    if(p.t==='poly'&&Array.isArray(p.pts)&&p.pts.length>1&&!p.link){
+      const hw=(p.w||4)*k/2;
+      for(let i=0;i<p.pts.length-1;i++){const a=p.pts[i],b=p.pts[i+1];O.push({seg:true,x0:a[0]*k+ox,y0:a[1]*k+oy,x1:b[0]*k+ox,y1:b[1]*k+oy,hw,wt});}
+      continue;
+    }
+    O.push({l:p.bb[0]*k+ox,t:p.bb[1]*k+oy,r:p.bb[2]*k+ox,b:p.bb[3]*k+oy,wt});
+  }
+  return O;
 }
+// 線分のうち長方形（線の太さぶん広げる）の中にある長さ（Liang–Barsky）
+function segInRect(o,L,T,R,B){
+  L-=o.hw;T-=o.hw;R+=o.hw;B+=o.hw;
+  let t0=0,t1=1;const dx=o.x1-o.x0,dy=o.y1-o.y0;
+  for(const [pp,q] of [[-dx,o.x0-L],[dx,R-o.x0],[-dy,o.y0-T],[dy,B-o.y0]]){
+    if(pp===0){if(q<0)return 0;continue;}
+    const t=q/pp;if(pp<0){if(t>t1)return 0;if(t>t0)t0=t;}else{if(t<t0)return 0;if(t<t1)t1=t;}
+  }
+  return Math.max(0,t1-t0)*Math.hypot(dx,dy)*o.hw*2;
+}
+function popCost(O,L,T,w,h){
+  const R=L+w,B=T+h;let c=0;
+  for(const o of O){
+    if(o.seg){if(Math.max(o.x0,o.x1)+o.hw<L||Math.min(o.x0,o.x1)-o.hw>R||Math.max(o.y0,o.y1)+o.hw<T||Math.min(o.y0,o.y1)-o.hw>B)continue;c+=segInRect(o,L,T,R,B)*o.wt;}
+    else{const ix=Math.min(R,o.r)-Math.max(L,o.l),iy=Math.min(B,o.b)-Math.max(T,o.t);if(ix>0&&iy>0)c+=ix*iy*o.wt;}
+  }
+  return c;
+}
+// 候補（cands: 優先順の位置）と、画面内を一定間隔で並べた位置の中から、被りが少なく、もとの位置に近いところを選ぶ
+function popBestPos(w,h,cands,box,avoidEls){
+  const fit=(x,y)=>[Math.round(clamp(x,box.l,Math.max(box.l,box.r-w))),Math.round(clamp(y,box.t,Math.max(box.t,box.b-h)))];
+  let O=[];try{O=popObstacles();}catch(e){O=[];}
+  for(const el of avoidEls||[]){if(!el||el.hidden)continue;const q=el.getBoundingClientRect();if(q.width&&q.height)O.push({l:q.left,t:q.top,r:q.right,b:q.bottom,wt:3});}
+  const pref=fit(cands[0][0],cands[0][1]);
+  const list=cands.map(c=>fit(c[0],c[1])),step=24;
+  for(let y=box.t;y<=box.b-h;y+=step)for(let x=box.l;x<=box.r-w;x+=step)list.push(fit(x,y));
+  let best=pref,bc=Infinity;
+  list.forEach((p,i)=>{
+    const d=Math.hypot(p[0]-pref[0],p[1]-pref[1]),c=popCost(O,p[0],p[1],w,h)+d*4+(i<cands.length?i:cands.length);   // 4: 100px離れるのは、駅1つぶんくらい被るのと同じ
+    if(c<bc){bc=c;best=p;}
+  });
+  return best;
+}
+// zoom（UIの大きさ）が掛かっていても、画面上の位置 x,y に窓の左上を合わせる
+function setPopPos(el,x,y){
+  el.style.right='auto';el.style.left=x+'px';el.style.top=y+'px';
+  const q=el.getBoundingClientRect();
+  if(x&&Math.abs(q.left-x)>0.5)el.style.left=(x*x/q.left)+'px';
+  if(y&&Math.abs(q.top-y)>0.5)el.style.top=(y*y/q.top)+'px';
+}
+function popBox(){const st=$('#stage').getBoundingClientRect();return {l:st.left+8,t:st.top+8,r:st.right-8,b:st.bottom-70};}   // 下の浮いたツールバーに重ねない
+function placeQE(x,y){
+  if(isPhoneUI()){qeEl.style.left='';qeEl.style.top='';qeEl.style.right='';delete qeEl.dataset.moved;return;}   // スマートフォンはCSSで画面中央
+  if(qeEl.dataset.moved){clampPop(qeEl);return;}   // 手で動かした窓は、閉じるまでその位置
+  const q=qeEl.getBoundingClientRect(),w=q.width,h=q.height,gap=18;
+  const p=popBestPos(w,h,[[x+gap,y+gap],[x-gap-w,y+gap],[x+gap,y-gap-h],[x-gap-w,y-gap-h]],popBox(),[detail?detailEl:null]);
+  setPopPos(qeEl,p[0],p[1]);
+}
+function placeDetail(){
+  detailEl.style.left='';detailEl.style.top='';detailEl.style.right='';
+  if(isPhoneUI()){delete detailEl.dataset.moved;return;}   // スマートフォンはCSSの位置のまま
+  if(detailEl.dataset.moved){clampPop(detailEl);return;}
+  const q=detailEl.getBoundingClientRect();   // CSSのいつもの位置を第一候補にする
+  const p=popBestPos(q.width,q.height,[[q.left,q.top]],popBox(),[qeOpen?qeEl:null]);
+  setPopPos(detailEl,p[0],p[1]);
+}
+// 画面からはみ出さないように戻す（見出しが必ず見えるように）
+function clampPop(el){
+  const q=el.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+  const x=clamp(q.left,Math.min(0,W-q.width),Math.max(0,W-q.width)),y=clamp(q.top,0,Math.max(0,H-40));
+  if(x!==q.left||y!==q.top)setPopPos(el,x,y);
+}
+// PC: 見出しの「:::」をドラッグで移動
+function popDraggable(el){
+  const g=el.querySelector('.pgrip');if(!g)return;
+  let d=null;
+  g.addEventListener('pointerdown',e=>{
+    if(isPhoneUI()||e.button!==0)return;
+    const q=el.getBoundingClientRect();d={id:e.pointerId,dx:e.clientX-q.left,dy:e.clientY-q.top,w:q.width};
+    g.setPointerCapture(e.pointerId);g.classList.add('dragging');e.preventDefault();
+  });
+  g.addEventListener('pointermove',e=>{
+    if(!d||e.pointerId!==d.id)return;
+    const x=clamp(e.clientX-d.dx,Math.min(0,innerWidth-d.w),Math.max(0,innerWidth-d.w)),y=clamp(e.clientY-d.dy,0,Math.max(0,innerHeight-40));
+    setPopPos(el,x,y);el.dataset.moved='1';
+  });
+  const end=e=>{if(!d||e.pointerId!==d.id)return;d=null;g.classList.remove('dragging');};
+  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+}
+popDraggable(qeEl);popDraggable(detailEl);
 function openQE(x,y,force,mode){
   qeMode=mode||(!force&&!isPhoneUI()?'peek':'obj');   // PCでクリックしたときは、編集できない小さな簡易版
   if(qeMode!=='opt'&&!sel.size&&!selCx)return;
@@ -761,10 +849,10 @@ function openQE(x,y,force,mode){
   placeQE(x,y);
   requestAnimationFrame(()=>qeEl.classList.add('show'));
 }
-function closeQE(){if(!qeOpen)return;qeOpen=false;qeEl.classList.remove('show');qeEl.hidden=true;}
+function closeQE(){if(!qeOpen)return;qeOpen=false;qeEl.classList.remove('show');qeEl.hidden=true;delete qeEl.dataset.moved;}
 $('#qeClose').addEventListener('click',closeQE);
 $('#qeBody').addEventListener('click',()=>{if(qeMode==='peek'){closeQE();showProps();}});   // 簡易版は押すと右のプロパティへ
-addEventListener('resize',()=>{if(qeOpen)placeQE(qeLast.x,qeLast.y);});
+addEventListener('resize',()=>{if(qeOpen)placeQE(qeLast.x,qeLast.y);if(detail)placeDetail();});
 $('#ctxList').addEventListener('click',e=>{
   const b=e.target.closest('[data-cx]');if(!b)return;const i=+b.dataset.i,a=b.dataset.cx;
   if(a==='up'&&i>0)[ctxDraft[i-1],ctxDraft[i]]=[ctxDraft[i],ctxDraft[i-1]];
