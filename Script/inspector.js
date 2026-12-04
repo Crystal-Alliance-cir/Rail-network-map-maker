@@ -562,14 +562,16 @@ onPanels('input',e=>{
   if(detail&&detail.kind==='mode')renderDetail();
 });
 // ---- 詳細設定のウィンドウ（駅・路線・描画モード・色・デフォルトに戻す） ----
-// 即時反映（OK／キャンセルなし。取り消しは元に戻す）。開いたまま選択を変えると中身が追従。位置と大きさは固定。×・Escで閉じる
+// 即時反映（OK／キャンセルなし。取り消しは元に戻す）。開いたまま選択を変えると中身が追従。開くときは駅や路線に被りにくい位置へ置き、PCでは「:::」で動かせる（Ver 4.3.0）。×・Escで閉じる
 let detail=null,cdMode='hex';
 function openDetail(kind,path){
+  const was=!!detail;
   detail={kind,path:path||null};
   detailEl.hidden=false;requestAnimationFrame(()=>detailEl.classList.add('show'));
   renderDetail();
+  if(!was)placeDetail();   // 開いたときだけ、駅や路線に被りにくい位置へ（開いたまま中身が替わるときは動かさない）
 }
-function closeDetail(){if(!detail)return;detail=null;detailEl.classList.remove('show');detailEl.hidden=true;}
+function closeDetail(){if(!detail)return;detail=null;detailEl.classList.remove('show');detailEl.hidden=true;delete detailEl.dataset.moved;}
 $('#detailClose').addEventListener('click',closeDetail);
 function renderDetail(){
   if(!detail)return;
