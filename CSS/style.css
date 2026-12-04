@@ -556,6 +556,10 @@ p.hnote{margin:0 0 8px!important}
   .qebtn{flex:none;min-height:36px;padding:0 10px;border:1.5px solid var(--rule2);border-radius:var(--rr,7px);background:var(--field);color:var(--ink);font-size:12px}
   .palette{max-width:calc((100vw - 16px) / var(--u,1));overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
   .palette .tool{flex:none}
+  /* 横スクロールの続きの印（「›」「‹」）。端までスクロールしたら消える。場所を取らないよう負のマージンで重ねる（4px は gap の分） */
+  .palette::before,.palette::after{display:none;position:sticky;z-index:1;flex:none;align-self:stretch;width:26px;margin-top:-5px;margin-bottom:-5px;align-items:center;font-size:24px;line-height:1;font-weight:700;color:var(--ink2);pointer-events:none}
+  .palette.more-l::before{content:'‹';display:flex;left:0;margin-left:-5px;margin-right:-25px;padding-left:4px;justify-content:flex-start;background:linear-gradient(to right,var(--panel) 55%,transparent)}
+  .palette.more-r::after{content:'›';display:flex;right:0;margin-right:-5px;margin-left:-25px;padding-right:4px;justify-content:flex-end;background:linear-gradient(to left,var(--panel) 55%,transparent)}
   .lyr .mv{display:inline-grid}
 }
 .tbxgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 10px}
