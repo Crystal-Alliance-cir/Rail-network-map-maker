@@ -200,7 +200,10 @@ function helpify(root){
     const host=p.previousElementSibling;
     if(host&&host.matches('h2,h3,.btns'))host.appendChild(b);
     else if(host&&host.matches('.row'))(host.querySelector(':scope>label')||host).appendChild(b);   // 行は項目名の横に
-    else p.parentNode.insertBefore(b,p);
+    else{   // 付ける先がすぐ前にないときは、同じ区切りの見出しの横に（単独の行にしない）
+      let hd=host;while(hd&&!hd.matches('h2,h3'))hd=hd.previousElementSibling;
+      if(hd)hd.appendChild(b);else p.parentNode.insertBefore(b,p);
+    }
   }
 }
 document.addEventListener('click',e=>{
@@ -256,7 +259,7 @@ function stLanesHTML(arr){
   if((s.lanes||1)>1){
     const vertAxis=(s.ang||0)%180===0;
     h+='<div class="row"><label>レーン揃え</label>'+(vertAxis?inAlign('st.align',[['start','上',0],['center','中央',1],['end','下',2]],s.align||'center',true):inAlign('st.align',[['end','左',0],['center','中央',1],['start','右',2]],s.align||'center',false))+'</div>';
-    h+=laneDiagram(s)+'<p class="note">路線にスナップするレーンを選びます。</p>';
+    h+='<p class="note">路線にスナップするレーンを選びます。</p>'+laneDiagram(s);   // 説明はレーン揃えのすぐ後ろ（「？」がレーン揃えの横に付く）
   }
   return h;
 }
@@ -785,7 +788,7 @@ function renderInspector(){
   let h='';
   if(!items.length){
     h=selCx?crossingSection():'';
-    if(!h)h='<section class="sec"><p class="note" style="margin:0">路線・駅・文字を選ぶと、ここにプロパティが出ます。使い方は「ヘルプ」から開けます。</p></section>';
+    if(!h)h='<section class="sec"><p class="note keep" style="margin:0">路線・駅・文字を選ぶと、ここにプロパティが出ます。使い方は「ヘルプ」から開けます。</p></section>';
   }else if(items.length>1){
     const kinds=new Set(items.map(o=>o.k)),one=kinds.size===1&&(kinds.has('st')||kinds.has('line'));
     h='<section class="sec"><h2>'+items.length+'個を選択中</h2><p class="note" style="margin-top:0">ドラッグでまとめて移動できます。'+(one?'「詳細…」で、共通の項目をまとめて変えられます。':'')+'</p>'
