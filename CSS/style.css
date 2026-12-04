@@ -594,3 +594,9 @@ p.hnote{margin:0 0 8px!important}
 .tbelist{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto}
 .tberow{display:flex;align-items:center;gap:6px}
 .tberow .nm{flex:1}
+/* パッチノート（詳細ヘルプと同じ枠を使う） */
+.hxtoc a.on{background:var(--field);font-weight:700}
+.pnbody h3:first-child{font-size:16px}
+.pnbody code{padding:0 4px;border-radius:4px;background:var(--field);font-size:12.5px}
+.pnbody pre{margin:6px 0 10px;padding:8px 10px;border-radius:var(--rr,7px);background:var(--field);overflow:auto}.pnbody pre code{padding:0;background:none}
+.pnbody hr{border:0;border-top:1px solid var(--rule);margin:12px 0}
