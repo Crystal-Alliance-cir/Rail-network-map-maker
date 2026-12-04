@@ -1,5 +1,6 @@
 {
   "notes": [
+    { "file": "4-2-1-Update-README.md", "title": "Ver 4.2.1 READMEの更新" },
     { "file": "4-2-0-Add-patch-notes-and-transfer-line-styles-and-text.md", "title": "Ver 4.2.0 パッチノートの追加と乗換の線の種類・文字" },
     { "file": "4-1-0-Add-transfers-and-reorder-properties.md", "title": "Ver 4.1.0 乗換の追加とプロパティの並び替え" }
   ]
