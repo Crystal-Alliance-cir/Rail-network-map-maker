@@ -344,6 +344,34 @@ function latticeT(st,L,info,tc,S){
   }
   return null;
 }
+// 並行する別の路線にある駅と、線に沿う方向の位置をそろえる（横並び・縦並び）。等間隔より優先。
+// 相手は同じ向きの駅（とハブ駅）で、線と直交する方向に PAR_RANGE 以内のものだけ。動かすのは置いている駅だけで、線の上からは外さない
+const PAR_RANGE=200;
+function parallelT(st,L,info,tc,S){
+  const c0=polyAt(L,info,tc);
+  if(!c0)return null;
+  const ux=c0.ux,uy=c0.uy,nx=-uy,ny=ux,ang=angOfDir(ux,uy),R=Math.max(14,18/view.k);
+  const tmp=st.kind==='hub'?st:Object.assign({},st,{ang}),half=supportAlong(tmp,S,ux,uy),gap=lineGap(L,S);
+  const mates=[];
+  for(const o of state.stations){
+    if(o.id===st.id||!stationLines(o,state).includes(L))continue;
+    const pr=polyProject(L,info,o.x,o.y),d=polyAt(L,info,pr.t);
+    mates.push({t:pr.t,half:supportAlong(o,S,d.ux,d.uy)});
+  }
+  let best=null;
+  for(const o of state.stations){
+    if(o.id===st.id||!sameTrack(o,ang)||stationLines(o,state).includes(L))continue;
+    const rx=o.x-c0.x,ry=o.y-c0.y,perp=rx*nx+ry*ny,along=rx*ux+ry*uy;
+    if(Math.abs(perp)<1||Math.abs(perp)>PAR_RANGE||Math.abs(along)>R)continue;
+    const t=tc+along;
+    if(t<-0.5||t>info.total+0.5)continue;
+    const d=polyAt(L,info,t);
+    if(!d||Math.abs(d.ux-ux)>1e-3||Math.abs(d.uy-uy)>1e-3)continue;   // 線が曲がった先には合わせない
+    if(!mates.every(m=>Math.abs(t-m.t)>=m.half+gap+half-0.5))continue;   // 同じ線の駅と近すぎる位置は飛ばす
+    if(!best||Math.abs(along)<best.d)best={t:clamp(t,0,info.total),d:Math.abs(along)};
+  }
+  return best?best.t:null;
+}
 // 駅の間隔(40px)を保つ相手は、同じ向きの路線上の駅（とハブ駅）だけ。交差する別の路線の駅は対象外にする
 function sameTrack(o,ang){return o.kind==='hub'||((((o.ang||0)%180)+180)%180)===ang;}
 function changeHubLanes(st,key,n){
@@ -376,7 +404,8 @@ function snapHub(st,p){
     const L=sg.L,info=polyInfo(L),pr=polyProject(L,info,p.x,p.y);
     if(pr){
       const d0=polyAt(L,info,pr.t),offAlong=ox*d0.ux+oy*d0.uy;
-      const t=latticeT(st,L,info,pr.t-offAlong,S);
+      let t=parallelT(st,L,info,pr.t-offAlong,S);
+      if(t===null)t=latticeT(st,L,info,pr.t-offAlong,S);
       if(t!==null){
         const d=polyAt(L,info,clamp(t+offAlong,0,info.total));
         st.x=d.x-ox;st.y=d.y-oy;st.ang=angOfDir(d.ux,d.uy);return;
@@ -441,7 +470,8 @@ function snapStation(st,p){
   if(!end&&line&&!onArc){
     // 路線全体で、端または置いてある駅を基準に、駅の間隔ごとの位置へ吸着
     const L=line.L,info=polyInfo(L),pr=polyProject(L,info,p.x,p.y);
-    const t=pr?latticeT(st,L,info,pr.t,S):null;
+    let t=pr?parallelT(st,L,info,pr.t,S):null;
+    if(t===null&&pr)t=latticeT(st,L,info,pr.t,S);
     if(t!==null){
       const d=polyAt(L,info,t);
       ax=d.x;ay=d.y;ang=angOfDir(d.ux,d.uy);st.ang=ang;
