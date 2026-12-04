@@ -589,6 +589,13 @@ p.hnote{margin:0 0 8px!important}
 .qedit .row .chk{white-space:normal}
 .qedit.phone{left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(94vw,440px);max-height:78vh;zoom:1}
 @media (prefers-reduced-motion:reduce){.qedit{transition:none}}
+/* PCでは見出しの「:::」をドラッグして窓を動かせる（スマートフォンは画面中央に固定のまま） */
+.pgrip{flex:none;padding:2px 4px;letter-spacing:2px;font-weight:700;font-size:13px;line-height:1;color:var(--ink2);cursor:grab;touch-action:none;user-select:none;border-radius:5px}
+.pgrip:hover{background:var(--rule);color:var(--ink)}
+.pgrip.dragging{cursor:grabbing}
+.detail .dhead b{flex:1;min-width:0}
+.detail .dhead{padding-left:8px}
+@media (max-width:860px){.pgrip{display:none}.detail .dhead{padding-left:14px}}
 /* 右側のオプション・プロパティはPCだけ。スマートフォンは簡易編集のダイアログで編集する */
 @media (max-width:860px){#insp{display:none!important}}
 .tbelist{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto}

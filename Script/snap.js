@@ -105,7 +105,7 @@ function laneDiagram(s){
   };
   if(cols)cols.lanes.forEach((ln,k)=>{const x=cx0+sgx*(k-(n-1)/2)*spx,hw=Math.max(spx,24);g+=lane(colSi,k,ln,x,cy0-extY,x,cy0+extY,x-hw/2,cy0-extY-4,hw,extY*2+8);});
   if(rows)rows.lanes.forEach((ln,k)=>{const y=cy0+sgy*(k-(m-1)/2)*spy,hh=Math.max(spy,24);g+=lane(rowSi,k,ln,cx0-extX,y,cx0+extX,y,cx0-extX-4,y-hh/2,extX*2+8,hh);});
-  return '<div class="row"><label>線路の位置</label><div class="lanefig"><svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="group" aria-label="駅を通る線路の位置">'+g+'</svg></div></div>'
+  return '<div class="row stack"><label>線路の位置</label><div class="lanefig"><svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="group" aria-label="駅を通る線路の位置">'+g+'</svg></div></div>'
     +'<p class="note" style="margin-top:-4px">図の線路をタップすると、その路線を選べます。破線は空きレーンで、タップすると路線を追加します。</p>';
 }
 function laneTap(spec){
