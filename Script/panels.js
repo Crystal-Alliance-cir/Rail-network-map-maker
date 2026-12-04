@@ -625,8 +625,22 @@ function renderTut(){
   $('#tutStep').textContent=(tutI+1)+' / '+TUT.length;
   $('#tutPrev').disabled=tutI===0;
   $('#tutNext').textContent=tutI===TUT.length-1?'はじめる':'次へ';
+  fitTut();
 }
-function openTutorial(){tutI=0;renderTut();showDlg($('#dlgTut'));}
+function openTutorial(){tutI=0;renderTut();showDlg($('#dlgTut'));fitTut();}
+// 2026-12-04: 低い画面でダイアログがスクロールしないよう、はみ出す分だけ図の高さを縮める（図は縦横比を保って中央に縮小）。
+// 拡大率（zoom）の影響を受けないよう、実際の表示サイズ（getBoundingClientRect）で計算する
+function fitTut(){
+  const d=$('#dlgTut');if(!d.open)return;
+  const box=d.querySelector('.dlg'),svg=$('#tutStage svg');if(!box||!svg)return;
+  svg.style.maxHeight='';
+  const over=box.scrollHeight-box.clientHeight;if(over<=0)return;
+  const bh=box.getBoundingClientRect().height,sr=svg.getBoundingClientRect().height,sh=parseFloat(getComputedStyle(svg).height);
+  if(!box.offsetHeight||!sh)return;
+  const k=bh/box.offsetHeight,f=sr/sh;   // 枠の単位→表示px、図の単位→表示px
+  svg.style.maxHeight=Math.max(40,sr-over*k-2)/f+'px';
+}
+addEventListener('resize',fitTut);
 $('#tutPrev').addEventListener('click',()=>{if(tutI>0){tutI--;renderTut();}});
 $('#tutNext').addEventListener('click',()=>{if(tutI<TUT.length-1){tutI++;renderTut();}else hideDlg($('#dlgTut'));});
 $('#tutClose').addEventListener('click',()=>hideDlg($('#dlgTut')));
