@@ -234,10 +234,13 @@ function peekHTML(){
 }
 // 駅の詳細設定ウィンドウ（番号の位置・レーン一式・線の向き）。複数選択では共通の項目を変える
 // 駅1つのレーン（プロパティ本体に出す。2026-12-03）
-// 乗換のプロパティ（仮）: 見た目はユーザーが別に考えるので、いまは何と何がつながっているかの表示だけ
+// 乗換のプロパティ: つないだ駅の表示／線の種類（太い棒・二重線・点線）／線の横に出す文字（乗り換え方法など）
 function linkSectionTmp(k){
   const a=getS(k.a),b=getS(k.b),nm=s=>s?esc(s.text||'（名前なし）'):'?';
-  return '<section class="sec"><h2>乗換</h2><p class="note keep">'+nm(a)+' ⇔ '+nm(b)+'</p></section>';
+  return '<section class="sec"><h2>乗換</h2><p class="note keep">'+nm(a)+' ⇔ '+nm(b)+'</p>'
+    +'<div class="row"><label>線の種類</label>'+inSeg('link.style',[['bar','太い棒'],['double','二重線'],['dash','点線']],LINK_STYLES.includes(k.style)?k.style:'bar')+'</div>'
+    +'<div class="row"><label>文字</label>'+inTxt('link.text',k.text||'',{ph:'例：徒歩3分'})+'</div>'
+    +'</section>';
 }
 function stLanesHTML(arr){
   const s=arr[0];let h='';
